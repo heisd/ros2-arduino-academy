@@ -1,0 +1,22 @@
+{
+  "name": "ros2-arduino-academy-backend",
+  "version": "1.0.0",
+  "description": "Backend API for ROS 2 & Arduino Academy (Render + Neon PostgreSQL)",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "db:init": "node src/db/init.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "helmet": "^8.1.0",
+    "pg": "^8.14.1"
+  }
+}

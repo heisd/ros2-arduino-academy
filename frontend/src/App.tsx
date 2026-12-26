@@ -1,0 +1,577 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Bookmark,
+  CheckCircle2,
+  ChevronRight,
+  Cpu,
+  Database,
+  Search,
+  X,
+} from 'lucide-react';
+import { ALL_LESSONS, TRACKS, getTrackMeta } from './data/curriculum';
+import type {
+  ApiHealth,
+  LearnerNoteRecord,
+  LearnerProgressRecord,
+  TrackId,
+} from './types';
+import {
+  fetchApiHealth,
+  fetchLearnerState,
+  getOrCreateLearnerId,
+  saveLessonNote,
+  saveLessonProgress,
+  setCustomLearnerId,
+  toggleLessonBookmark,
+} from './lib/api';
+import { LessonDetail } from './components/LessonDetail';
+import { SpecCompare } from './components/SpecCompare';
+
+export function App() {
+  const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
+  const [activeTrack, setActiveTrack] = useState<'all' | TrackId>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const [learnerId, setLearnerId] = useState<string>(() => getOrCreateLearnerId());
+  const [draftLearnerId, setDraftLearnerId] = useState<string>(learnerId);
+  const [progressMap, setProgressMap] = useState<Record<string, LearnerProgressRecord>>({});
+  const [notesMap, setNotesMap] = useState<Record<string, LearnerNoteRecord>>({});
+  const [bookmarks, setBookmarks] = useState<string[]>([]);
+  const [health, setHealth] = useState<ApiHealth>({
+    status: 'checking',
+    service: 'ros2-arduino-academy-api',
+    storage: 'offline',
+    timestamp: '',
+  });
+  const [syncModalOpen, setSyncModalOpen] = useState(false);
+
+  useEffect(() => {
+    fetchApiHealth().then(setHealth);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    fetchLearnerState(learnerId).then((state) => {
+      if (!active) return;
+      setProgressMap(state.progress);
+      setNotesMap(state.notes);
+      setBookmarks(state.bookmarks);
+    });
+    return () => {
+      active = false;
+    };
+  }, [learnerId]);
+
+  const activeLesson = useMemo(
+    () => ALL_LESSONS.find((l) => l.slug === selectedSlug) || null,
+    [selectedSlug]
+  );
+
+  const nextLesson = useMemo(() => {
+    if (!activeLesson) return undefined;
+    const idx = ALL_LESSONS.findIndex((l) => l.slug === activeLesson.slug);
+    return idx >= 0 && idx + 1 < ALL_LESSONS.length ? ALL_LESSONS[idx + 1] : undefined;
+  }, [activeLesson]);
+
+  const filteredLessons = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return ALL_LESSONS.filter((lesson) => {
+      if (activeTrack !== 'all' && lesson.track !== activeTrack) return false;
+      if (!q) return true;
+      return (
+        lesson.title.toLowerCase().includes(q) ||
+        lesson.subtitle.toLowerCase().includes(q) ||
+        lesson.concepts.some((c) => c.toLowerCase().includes(q))
+      );
+    });
+  }, [activeTrack, searchQuery]);
+
+  const completedCount = useMemo(
+    () => ALL_LESSONS.filter((l) => progressMap[l.slug]?.completed).length,
+    [progressMap]
+  );
+
+  const handleToggleComplete = async (slug: string, quizScore = 0) => {
+    const current = Boolean(progressMap[slug]?.completed);
+    const nextCompleted = quizScore === 100 ? true : !current;
+    const record = await saveLessonProgress(learnerId, slug, nextCompleted, quizScore);
+    setProgressMap((prev) => ({ ...prev, [slug]: record }));
+  };
+
+  const handleToggleBookmark = async (slug: string) => {
+    const { bookmarked } = await toggleLessonBookmark(learnerId, slug);
+    setBookmarks((prev) =>
+      bookmarked ? Array.from(new Set([...prev, slug])) : prev.filter((s) => s !== slug)
+    );
+  };
+
+  const handleSaveNote = async (slug: string, content: string): Promise<boolean> => {
+    const { record, synced } = await saveLessonNote(learnerId, slug, content);
+    setNotesMap((prev) => ({ ...prev, [slug]: record }));
+    return synced;
+  };
+
+  const handleSwitchTrackAndScroll = (track: 'all' | TrackId) => {
+    setSelectedSlug(null);
+    setActiveTrack(track);
+    setTimeout(() => {
+      document.getElementById('curriculum-section')?.scrollIntoView({ behavior: 'smooth' });
+    }, 60);
+  };
+
+  const handleApplyLearnerId = (e: React.FormEvent) => {
+    e.preventDefault();
+    const updated = setCustomLearnerId(draftLearnerId);
+    setLearnerId(updated);
+    setDraftLearnerId(updated);
+    setSyncModalOpen(false);
+  };
+
+  const storageLabel =
+    health.storage === 'neon-postgres'
+      ? 'Neon 云同步'
+      : health.storage === 'local-memory'
+      ? 'API 已连接'
+      : '离线缓存';
+
+  const statusDotClass =
+    health.storage === 'neon-postgres'
+      ? 'status-dot'
+      : health.storage === 'local-memory'
+      ? 'status-dot local'
+      : 'status-dot offline';
+
+  return (
+    <>
+      <nav className="site-nav" aria-label="主导航">
+        <div className="site-nav-inner">
+          <button
+            type="button"
+            className="brand-btn"
+            onClick={() => {
+              setSelectedSlug(null);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+          >
+            <span className="brand-mark">
+              <Cpu size={16} />
+            </span>
+            <span>RoboStudio</span>
+          </button>
+
+          <div className="nav-links">
+            <button
+              type="button"
+              className={`nav-link ${!selectedSlug && activeTrack === 'all' ? 'active' : ''}`}
+              onClick={() => handleSwitchTrackAndScroll('all')}
+            >
+              全部课程
+            </button>
+            <button
+              type="button"
+              className={`nav-link ${!selectedSlug && activeTrack === 'ros2' ? 'active' : ''}`}
+              onClick={() => handleSwitchTrackAndScroll('ros2')}
+            >
+              ROS 2 源码
+            </button>
+            <button
+              type="button"
+              className={`nav-link ${!selectedSlug && activeTrack === 'arduino' ? 'active' : ''}`}
+              onClick={() => handleSwitchTrackAndScroll('arduino')}
+            >
+              Arduino 实战
+            </button>
+            <button
+              type="button"
+              className={`nav-link ${!selectedSlug && activeTrack === 'embedded' ? 'active' : ''}`}
+              onClick={() => handleSwitchTrackAndScroll('embedded')}
+            >
+              嵌入式底层
+            </button>
+            <button
+              type="button"
+              className="nav-link"
+              onClick={() => {
+                setSelectedSlug(null);
+                setTimeout(() => {
+                  document.getElementById('specs-section')?.scrollIntoView({ behavior: 'smooth' });
+                }, 60);
+              }}
+            >
+              架构速查
+            </button>
+          </div>
+
+          <div className="nav-right">
+            <button
+              type="button"
+              id="sync-status-btn"
+              className="sync-status-btn"
+              onClick={() => setSyncModalOpen(true)}
+              title="查看学习进度同步与云端状态"
+            >
+              <span className={statusDotClass} />
+              <span>{completedCount}/{ALL_LESSONS.length} 已掌握 · {storageLabel}</span>
+            </button>
+          </div>
+        </div>
+      </nav>
+
+      {activeLesson ? (
+        <LessonDetail
+          lesson={activeLesson}
+          isCompleted={Boolean(progressMap[activeLesson.slug]?.completed)}
+          isBookmarked={bookmarks.includes(activeLesson.slug)}
+          initialNote={notesMap[activeLesson.slug]?.content || ''}
+          onBack={() => {
+            setSelectedSlug(null);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          onToggleComplete={handleToggleComplete}
+          onToggleBookmark={handleToggleBookmark}
+          onSaveNote={handleSaveNote}
+          onSelectLesson={(slug) => setSelectedSlug(slug)}
+          nextLesson={nextLesson}
+        />
+      ) : (
+        <main>
+          {/* Editorial Apple Hero */}
+          <section className="hero">
+            <div className="container">
+              <div className="hero-inner">
+                <p className="hero-kicker">ROS 2 Humble / Jazzy · Arduino · STM32 / ESP32 嵌入式系统</p>
+                <h1 className="hero-title">
+                  从第一行节点代码，
+                  <br />
+                  到真正的自主机器人。
+                </h1>
+                <p className="hero-desc">
+                  将 ROS 2 上位机软件架构、Arduino 硬件原型与嵌入式底层总线精讲融为一体。每一课均配备完整可运行源码、逐行交互高亮解析与实战接线规范。
+                </p>
+
+                <div className="hero-actions">
+                  <button
+                    type="button"
+                    id="hero-start-ros2-btn"
+                    className="btn-primary"
+                    onClick={() => {
+                      setSelectedSlug('ros2-topic-pubsub');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                  >
+                    立即体验逐行源码精讲
+                    <ChevronRight size={17} />
+                  </button>
+                  <button
+                    type="button"
+                    id="hero-browse-curriculum-btn"
+                    className="btn-secondary"
+                    onClick={() => handleSwitchTrackAndScroll('all')}
+                  >
+                    浏览 12 节完整体系课
+                  </button>
+                </div>
+
+                <div className="hero-stage">
+                  <img
+                    src="/images/hero-robotics.jpg"
+                    alt="极简工业设计自主移动机器人平台，搭载激光雷达与嵌入式主控"
+                  />
+                </div>
+
+                <div className="hero-metrics">
+                  <div className="metric-card">
+                    <div className="metric-value">12 节体系课</div>
+                    <div className="metric-label">覆盖 ROS 2、Arduino 与嵌入式底层</div>
+                  </div>
+                  <div className="metric-card">
+                    <div className="metric-value">双语源码</div>
+                    <div className="metric-label">Python rclpy、C++ rclcpp 与 C 固件对照</div>
+                  </div>
+                  <div className="metric-card">
+                    <div className="metric-value">逐行交互</div>
+                    <div className="metric-label">点击概念卡片实时联动高亮核心代码行</div>
+                  </div>
+                  <div className="metric-card">
+                    <div className="metric-value">云端持久化</div>
+                    <div className="metric-label">Render API + Neon PostgreSQL 同步笔记</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Editorial Two-Pillar Showcase */}
+          <section className="section">
+            <div className="container">
+              <div className="section-header centered">
+                <p className="eyebrow">Two Worlds, One Stack</p>
+                <h2 className="section-title">大脑与小脑的完美协同</h2>
+                <p className="section-subtitle">
+                  上位机用 ROS 2 统筹 SLAM 建图与路径规划，下位机用 Arduino、STM32 与 FreeRTOS 守住微秒级硬件实时底线。
+                </p>
+              </div>
+
+              <div className="showcase-grid">
+                <article
+                  className="showcase-card"
+                  onClick={() => handleSwitchTrackAndScroll('ros2')}
+                >
+                  <div className="showcase-media">
+                    <img
+                      src="/images/ros2-architecture.jpg"
+                      alt="ROS 2 去中心化 DDS 节点与话题通信架构视觉"
+                    />
+                  </div>
+                  <div className="showcase-body">
+                    <span className="showcase-tag" style={{ color: 'var(--accent-blue)' }}>
+                      Track 01 · ROS 2 Core
+                    </span>
+                    <h3 className="showcase-title">ROS 2 机器人软件架构</h3>
+                    <p className="showcase-text">
+                      深入 DDS QoS 策略、Topic/Service/Action 三大通信模型、TF2 坐标树、Launch 参数编排与 Nav2 激光雷达防碰撞避障，附完整 Python 与 C++ 对照源码。
+                    </p>
+                    <span className="inline-action">
+                      进入 ROS 2 课程 <ChevronRight size={16} />
+                    </span>
+                  </div>
+                </article>
+
+                <article
+                  className="showcase-card"
+                  onClick={() => handleSwitchTrackAndScroll('arduino')}
+                >
+                  <div className="showcase-media">
+                    <img
+                      src="/images/arduino-hardware.jpg"
+                      alt="Arduino 开发板、舵机、超声波传感器与精密排线硬件图"
+                    />
+                  </div>
+                  <div className="showcase-body">
+                    <span className="showcase-tag" style={{ color: 'var(--accent-teal)' }}>
+                      Track 02 & 03 · Arduino & Embedded Core
+                    </span>
+                    <h3 className="showcase-title">Arduino 实战与嵌入式底层</h3>
+                    <p className="showcase-text">
+                      从非阻塞 millis() 状态机、传感器中值滤波、编码器 PID 闭环调速，延伸至 UART/I2C/SPI 环形队列、20kHz 定时器寄存器、FreeRTOS 与 ROS 2 串口桥接。
+                    </p>
+                    <span className="inline-action" style={{ color: 'var(--accent-teal)' }}>
+                      探索硬件与嵌入式课程 <ChevronRight size={16} />
+                    </span>
+                  </div>
+                </article>
+              </div>
+            </div>
+          </section>
+
+          {/* Curriculum Catalog */}
+          <section className="section section-subtle" id="curriculum-section">
+            <div className="container">
+              <div className="section-header">
+                <p className="eyebrow">Curriculum & Source Code</p>
+                <h2 className="section-title">源码驱动的交互式课程目录</h2>
+                <p className="section-subtitle">
+                  点击任意课程进入 Xcode 风格逐行源码工作室，支持一键复制代码、核对硬件引脚接线并记录云端笔记。
+                </p>
+              </div>
+
+              <div className="curriculum-toolbar">
+                <div className="segmented-control" role="tablist" aria-label="课程方向筛选">
+                  <button
+                    type="button"
+                    className={`segment-btn ${activeTrack === 'all' ? 'active' : ''}`}
+                    onClick={() => setActiveTrack('all')}
+                  >
+                    全部 ({ALL_LESSONS.length})
+                  </button>
+                  {TRACKS.map((t) => {
+                    const count = ALL_LESSONS.filter((l) => l.track === t.id).length;
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        className={`segment-btn ${activeTrack === t.id ? 'active' : ''}`}
+                        onClick={() => setActiveTrack(t.id)}
+                      >
+                        {t.shortName} ({count})
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="search-box">
+                  <Search size={16} />
+                  <input
+                    id="curriculum-search-input"
+                    type="search"
+                    className="search-input"
+                    placeholder="搜索课程，如 QoS、PID、FreeRTOS..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="lesson-grid">
+                {filteredLessons.map((lesson) => {
+                  const track = getTrackMeta(lesson.track);
+                  const done = Boolean(progressMap[lesson.slug]?.completed);
+                  const bookmarked = bookmarks.includes(lesson.slug);
+                  return (
+                    <button
+                      key={lesson.slug}
+                      type="button"
+                      className="lesson-card"
+                      onClick={() => {
+                        setSelectedSlug(lesson.slug);
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }}
+                    >
+                      <div className="lesson-card-top">
+                        <div className="lesson-num-track">
+                          <span className="lesson-num">{lesson.number}</span>
+                          <span className={`track-chip ${lesson.track}`}>{track.shortName}</span>
+                        </div>
+                        <div className="lesson-status-icons">
+                          {bookmarked && <Bookmark size={14} color="var(--accent-blue)" fill="var(--accent-blue)" />}
+                          {done && (
+                            <span className="badge-done">
+                              <CheckCircle2 size={12} /> 已掌握
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <h3 className="lesson-title">{lesson.title}</h3>
+                      <p className="lesson-subtitle">{lesson.subtitle}</p>
+
+                      <div className="lesson-concepts">
+                        {lesson.concepts.slice(0, 3).map((c) => (
+                          <span className="concept-tag" key={c}>
+                            {c}
+                          </span>
+                        ))}
+                      </div>
+
+                      <div className="lesson-footer">
+                        <span>
+                          {lesson.difficulty} · {lesson.duration} · {lesson.files.length} 份源码
+                        </span>
+                        <span className="lesson-cta">
+                          进入学习 <ChevronRight size={14} />
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {filteredLessons.length === 0 && (
+                <p style={{ textAlign: 'center', color: 'var(--ink-secondary)', padding: '40px 0' }}>
+                  未找到匹配的课程，试试搜索 “Topic”、“PID”、“I2C” 或 “FreeRTOS”。
+                </p>
+              )}
+            </div>
+          </section>
+
+          {/* Apple Tech Specs Dark Band */}
+          <SpecCompare />
+        </main>
+      )}
+
+      {/* Footer */}
+      <footer className="site-footer">
+        <div className="container footer-inner">
+          <div>
+            <strong>RoboStudio</strong> · ROS 2、Arduino 与嵌入式系统编程学习平台
+          </div>
+          <div>
+            架构：Vercel (React + Vite) · Render (Express API) · Neon (PostgreSQL)
+          </div>
+        </div>
+      </footer>
+
+      {/* Cloud Sync & Learner Profile Modal */}
+      {syncModalOpen && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="学习进度与云同步设置"
+          onClick={() => setSyncModalOpen(false)}
+        >
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 650, fontSize: 18 }}>
+                <Database size={18} color="var(--accent-blue)" />
+                <span>学习进度与云端数据库状态</span>
+              </div>
+              <button
+                type="button"
+                className="back-btn"
+                style={{ padding: '6px 8px' }}
+                onClick={() => setSyncModalOpen(false)}
+                aria-label="关闭弹窗"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <p style={{ fontSize: 14, color: 'var(--ink-secondary)', marginTop: 0 }}>
+              当前后端存储模式：
+              <strong style={{ color: 'var(--ink-primary)', marginLeft: 4 }}>
+                {health.storage === 'neon-postgres'
+                  ? 'Neon PostgreSQL（持久化云端模式）'
+                  : health.storage === 'local-memory'
+                  ? 'Render / 本地 Express API（开发内存模式，配置 Neon DATABASE_URL 后自动持久化）'
+                  : '仅本地浏览器缓存（未连接后端 API）'}
+              </strong>
+            </p>
+
+            <form onSubmit={handleApplyLearnerId} style={{ marginTop: 18 }}>
+              <label
+                htmlFor="learner-id-input"
+                style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}
+              >
+                自定义学习者 ID（在不同设备输入相同 ID 即可拉取 Neon 云端进度与笔记）
+              </label>
+              <div style={{ display: 'flex', gap: 10 }}>
+                <input
+                  id="learner-id-input"
+                  type="text"
+                  className="field-input"
+                  value={draftLearnerId}
+                  onChange={(e) => setDraftLearnerId(e.target.value)}
+                  placeholder="例如：alex_ros2"
+                />
+                <button
+                  type="submit"
+                  className="btn-primary"
+                  style={{ height: 40, padding: '0 18px', fontSize: 13.5, flexShrink: 0 }}
+                >
+                  切换并同步
+                </button>
+              </div>
+            </form>
+
+            <div
+              style={{
+                marginTop: 20,
+                padding: '14px 16px',
+                borderRadius: 12,
+                background: 'var(--bg-subtle)',
+                fontSize: 13,
+                color: 'var(--ink-secondary)',
+              }}
+            >
+              已完成进度：<strong>{completedCount} / {ALL_LESSONS.length}</strong> 课 · 已收藏{' '}
+              <strong>{bookmarks.length}</strong> 节课程
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+export default App;
