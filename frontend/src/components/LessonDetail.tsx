@@ -28,6 +28,7 @@ interface LessonDetailProps {
   onToggleBookmark: (slug: string) => void;
   onSaveNote: (slug: string, content: string) => Promise<boolean>;
   onSelectLesson: (slug: string) => void;
+  prevLesson?: Lesson;
   nextLesson?: Lesson;
 }
 
@@ -41,6 +42,7 @@ export const LessonDetail: React.FC<LessonDetailProps> = ({
   onToggleBookmark,
   onSaveNote,
   onSelectLesson,
+  prevLesson,
   nextLesson,
 }) => {
   const track = getTrackMeta(lesson.track);
@@ -376,19 +378,38 @@ export const LessonDetail: React.FC<LessonDetailProps> = ({
           </section>
         </div>
 
-        {nextLesson && (
-          <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 12 }}>
-            <button
-              type="button"
-              className="btn-primary"
-              onClick={() => {
-                onSelectLesson(nextLesson.slug);
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-            >
-              下一节：{nextLesson.number} {nextLesson.title}
-              <ArrowRight size={16} />
-            </button>
+        {(prevLesson || nextLesson) && (
+          <div className="lesson-pager">
+            <div>
+              {prevLesson && (
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => {
+                    onSelectLesson(prevLesson.slug);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                >
+                  <ArrowLeft size={16} />
+                  上一节：{prevLesson.number} {prevLesson.title}
+                </button>
+              )}
+            </div>
+            <div>
+              {nextLesson && (
+                <button
+                  type="button"
+                  className="btn-primary"
+                  onClick={() => {
+                    onSelectLesson(nextLesson.slug);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                >
+                  下一节：{nextLesson.number} {nextLesson.title}
+                  <ArrowRight size={16} />
+                </button>
+              )}
+            </div>
           </div>
         )}
       </div>

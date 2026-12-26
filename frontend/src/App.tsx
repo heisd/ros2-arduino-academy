@@ -1,10 +1,13 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Bookmark,
   CheckCircle2,
   ChevronRight,
   Cpu,
   Database,
+  Download,
+  Menu,
+  RefreshCw,
   Search,
   X,
 } from 'lucide-react';
@@ -28,13 +31,28 @@ import {
 import { LessonDetail } from './components/LessonDetail';
 import { SpecCompare } from './components/SpecCompare';
 import { RoadmapSection } from './components/RoadmapSection';
+import { EngineeringLab } from './components/EngineeringLab';
+import { CommandPalette } from './components/CommandPalette';
+
+const DEFAULT_TITLE = 'RoboStudio — ROS 2、Arduino 与嵌入式系统编程学院';
+
+function readSlugFromUrl(): string | null {
+  const match = window.location.pathname.match(/^\/lesson\/([a-zA-Z0-9_-]+)\/?$/);
+  if (match && ALL_LESSONS.some((l) => l.slug === match[1])) {
+    return match[1];
+  }
+  return null;
+}
 
 export function App() {
-  const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
+  const [selectedSlug, setSelectedSlug] = useState<string | null>(() => readSlugFromUrl());
   const [activeTrack, setActiveTrack] = useState<'all' | TrackId>('all');
   const [activeDifficulty, setActiveDifficulty] = useState<'all' | Difficulty>('all');
   const [onlyBookmarked, setOnlyBookmarked] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [spotlightOpen, setSpotlightOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [reconnecting, setReconnecting] = useState(false);
 
   const [learnerId, setLearnerId] = useState<string>(() => getOrCreateLearnerId());
   const [draftLearnerId, setDraftLearnerId] = useState<string>(learnerId);
@@ -48,6 +66,37 @@ export function App() {
     timestamp: '',
   });
   const [syncModalOpen, setSyncModalOpen] = useState(false);
+
+  // URL Deep-Linking & Browser Back/Forward sync
+  const navigateToLesson = useCallback((slug: string | null) => {
+    setSelectedSlug(slug);
+    setMobileMenuOpen(false);
+    const targetPath = slug ? `/lesson/${slug}` : '/';
+    if (window.location.pathname !== targetPath) {
+      window.history.pushState({ slug }, '', targetPath);
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  useEffect(() => {
+    const onPopState = () => {
+      setSelectedSlug(readSlugFromUrl());
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  // Global Cmd+K / Ctrl+K Spotlight shortcut
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSpotlightOpen((open) => !open);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   useEffect(() => {
     fetchApiHealth().then(setHealth);
@@ -71,10 +120,20 @@ export function App() {
     [selectedSlug]
   );
 
-  const nextLesson = useMemo(() => {
-    if (!activeLesson) return undefined;
+  // Sync dynamic document title for SEO & browser tabs
+  useEffect(() => {
+    document.title = activeLesson
+      ? `${activeLesson.number} ${activeLesson.title} — RoboStudio`
+      : DEFAULT_TITLE;
+  }, [activeLesson]);
+
+  const { prevLesson, nextLesson } = useMemo(() => {
+    if (!activeLesson) return { prevLesson: undefined, nextLesson: undefined };
     const idx = ALL_LESSONS.findIndex((l) => l.slug === activeLesson.slug);
-    return idx >= 0 && idx + 1 < ALL_LESSONS.length ? ALL_LESSONS[idx + 1] : undefined;
+    return {
+      prevLesson: idx > 0 ? ALL_LESSONS[idx - 1] : undefined,
+      nextLesson: idx >= 0 && idx + 1 < ALL_LESSONS.length ? ALL_LESSONS[idx + 1] : undefined,
+    };
   }, [activeLesson]);
 
   const filteredLessons = useMemo(() => {
@@ -119,12 +178,22 @@ export function App() {
     return synced;
   };
 
-  const handleSwitchTrackAndScroll = (track: 'all' | TrackId) => {
-    setSelectedSlug(null);
-    setActiveTrack(track);
+  const scrollToSection = (sectionId: string) => {
+    setMobileMenuOpen(false);
+    if (selectedSlug) {
+      setSelectedSlug(null);
+      if (window.location.pathname !== '/') {
+        window.history.pushState({}, '', '/');
+      }
+    }
     setTimeout(() => {
-      document.getElementById('curriculum-section')?.scrollIntoView({ behavior: 'smooth' });
+      document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth' });
     }, 60);
+  };
+
+  const handleSwitchTrackAndScroll = (track: 'all' | TrackId) => {
+    setActiveTrack(track);
+    scrollToSection('curriculum-section');
   };
 
   const handleApplyLearnerId = (e: React.FormEvent) => {
@@ -133,6 +202,41 @@ export function App() {
     setLearnerId(updated);
     setDraftLearnerId(updated);
     setSyncModalOpen(false);
+  };
+
+  const handleReconnectCloud = async () => {
+    setReconnecting(true);
+    const nextHealth = await fetchApiHealth(1);
+    setHealth(nextHealth);
+    const state = await fetchLearnerState(learnerId);
+    setProgressMap(state.progress);
+    setNotesMap(state.notes);
+    setBookmarks(state.bookmarks);
+    setReconnecting(false);
+  };
+
+  const handleExportMarkdownNotes = () => {
+    const lines: string[] = [
+      `# RoboStudio 学习进度与笔记 (${learnerId})`,
+      `导出时间：${new Date().toLocaleString('zh-CN')}`,
+      `已掌握课程：${completedCount} / ${ALL_LESSONS.length} (${progressPct}%)`,
+      '',
+    ];
+    for (const lesson of ALL_LESSONS) {
+      const done = Boolean(progressMap[lesson.slug]?.completed);
+      const note = notesMap[lesson.slug]?.content?.trim();
+      lines.push(`- [${done ? 'x' : ' '}] **${lesson.number} ${lesson.title}** (${lesson.difficulty})`);
+      if (note) {
+        lines.push(`  > 笔记：${note.replace(/\n/g, '\n  > ')}`);
+      }
+    }
+    const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `robostudio-notes-${learnerId}.md`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   const storageLabel =
@@ -156,10 +260,7 @@ export function App() {
           <button
             type="button"
             className="brand-btn"
-            onClick={() => {
-              setSelectedSlug(null);
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
+            onClick={() => navigateToLesson(null)}
           >
             <span className="brand-mark">
               <Cpu size={16} />
@@ -180,43 +281,40 @@ export function App() {
               className={`nav-link ${!selectedSlug && activeTrack === 'ros2' ? 'active' : ''}`}
               onClick={() => handleSwitchTrackAndScroll('ros2')}
             >
-              ROS 2 源码
+              ROS 2
             </button>
             <button
               type="button"
               className={`nav-link ${!selectedSlug && activeTrack === 'arduino' ? 'active' : ''}`}
               onClick={() => handleSwitchTrackAndScroll('arduino')}
             >
-              Arduino 实战
+              Arduino
             </button>
             <button
               type="button"
               className={`nav-link ${!selectedSlug && activeTrack === 'embedded' ? 'active' : ''}`}
               onClick={() => handleSwitchTrackAndScroll('embedded')}
             >
-              嵌入式底层
+              嵌入式
             </button>
             <button
               type="button"
               className="nav-link"
-              onClick={() => {
-                setSelectedSlug(null);
-                setTimeout(() => {
-                  document.getElementById('roadmap-section')?.scrollIntoView({ behavior: 'smooth' });
-                }, 60);
-              }}
+              onClick={() => scrollToSection('roadmap-section')}
             >
               学习路线
             </button>
             <button
               type="button"
               className="nav-link"
-              onClick={() => {
-                setSelectedSlug(null);
-                setTimeout(() => {
-                  document.getElementById('specs-section')?.scrollIntoView({ behavior: 'smooth' });
-                }, 60);
-              }}
+              onClick={() => scrollToSection('lab-section')}
+            >
+              工程计算器
+            </button>
+            <button
+              type="button"
+              className="nav-link"
+              onClick={() => scrollToSection('specs-section')}
             >
               架构速查
             </button>
@@ -225,17 +323,64 @@ export function App() {
           <div className="nav-right">
             <button
               type="button"
+              id="open-spotlight-btn"
+              className="cmdk-btn"
+              onClick={() => setSpotlightOpen(true)}
+              title="Spotlight 快速检索 (⌘K / Ctrl+K)"
+            >
+              <Search size={13} />
+              <span className="cmdk-label">快搜</span>
+              <span className="kbd-hint">⌘K</span>
+            </button>
+
+            <button
+              type="button"
               id="sync-status-btn"
               className="sync-status-btn"
               onClick={() => setSyncModalOpen(true)}
               title="查看学习进度同步与云端状态"
             >
               <span className={statusDotClass} />
-              <span>{completedCount}/{ALL_LESSONS.length} 已掌握 · {storageLabel}</span>
+              <span>{completedCount}/{ALL_LESSONS.length} · {storageLabel}</span>
+            </button>
+
+            <button
+              type="button"
+              className="mobile-menu-btn"
+              aria-label="展开移动端导航"
+              onClick={() => setMobileMenuOpen((v) => !v)}
+            >
+              {mobileMenuOpen ? <X size={18} /> : <Menu size={18} />}
             </button>
           </div>
         </div>
       </nav>
+
+      {mobileMenuOpen && (
+        <div className="mobile-drawer" role="navigation" aria-label="移动端导航">
+          <button type="button" className="mobile-drawer-link" onClick={() => handleSwitchTrackAndScroll('all')}>
+            全部课程 ({ALL_LESSONS.length})
+          </button>
+          <button type="button" className="mobile-drawer-link" onClick={() => handleSwitchTrackAndScroll('ros2')}>
+            ROS 2 核心编程
+          </button>
+          <button type="button" className="mobile-drawer-link" onClick={() => handleSwitchTrackAndScroll('arduino')}>
+            Arduino 硬件实战
+          </button>
+          <button type="button" className="mobile-drawer-link" onClick={() => handleSwitchTrackAndScroll('embedded')}>
+            嵌入式系统底层
+          </button>
+          <button type="button" className="mobile-drawer-link" onClick={() => scrollToSection('roadmap-section')}>
+            四阶段学习路线图
+          </button>
+          <button type="button" className="mobile-drawer-link" onClick={() => scrollToSection('lab-section')}>
+            在线工程计算器（PWM / 差速 / ADC）
+          </button>
+          <button type="button" className="mobile-drawer-link" onClick={() => scrollToSection('specs-section')}>
+            ROS 2 与总线速查表
+          </button>
+        </div>
+      )}
 
       {activeLesson ? (
         <LessonDetail
@@ -243,14 +388,12 @@ export function App() {
           isCompleted={Boolean(progressMap[activeLesson.slug]?.completed)}
           isBookmarked={bookmarks.includes(activeLesson.slug)}
           initialNote={notesMap[activeLesson.slug]?.content || ''}
-          onBack={() => {
-            setSelectedSlug(null);
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          }}
+          onBack={() => navigateToLesson(null)}
           onToggleComplete={handleToggleComplete}
           onToggleBookmark={handleToggleBookmark}
           onSaveNote={handleSaveNote}
-          onSelectLesson={(slug) => setSelectedSlug(slug)}
+          onSelectLesson={(slug) => navigateToLesson(slug)}
+          prevLesson={prevLesson}
           nextLesson={nextLesson}
         />
       ) : (
@@ -274,10 +417,7 @@ export function App() {
                     type="button"
                     id="hero-start-ros2-btn"
                     className="btn-primary"
-                    onClick={() => {
-                      setSelectedSlug('ros2-topic-pubsub');
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
+                    onClick={() => navigateToLesson('ros2-topic-pubsub')}
                   >
                     立即体验逐行源码精讲
                     <ChevronRight size={17} />
@@ -309,8 +449,8 @@ export function App() {
                     <div className="metric-label">Python rclpy、C++ rclcpp 与 C 固件对照</div>
                   </div>
                   <div className="metric-card">
-                    <div className="metric-value">逐行交互</div>
-                    <div className="metric-label">点击概念卡片实时联动高亮核心代码行</div>
+                    <div className="metric-value">交互实验台</div>
+                    <div className="metric-label">逐行高亮精讲 + PWM/差速/ADC 实时计算</div>
                   </div>
                   <div className="metric-card">
                     <div className="metric-value">云端持久化</div>
@@ -328,7 +468,7 @@ export function App() {
                 <p className="eyebrow">Two Worlds, One Stack</p>
                 <h2 className="section-title">大脑与小脑的完美协同</h2>
                 <p className="section-subtitle">
-                  上位机用 ROS 2 统筹 SLAM 建图与路径规划，下位机用 Arduino、STM32 与 FreeRTOS 守住微秒级硬件实时底线。
+                  上位机用 ROS 2 统筹 SLAM 建图、路径规划与机械臂抓取，下位机用 Arduino、STM32、FreeRTOS 与 FOC 守住微秒级实时底线。
                 </p>
               </div>
 
@@ -349,7 +489,7 @@ export function App() {
                     </span>
                     <h3 className="showcase-title">ROS 2 机器人软件架构</h3>
                     <p className="showcase-text">
-                      深入 DDS QoS 策略、Topic/Service/Action 三大通信模型、自定义消息接口、URDF/Xacro Gazebo 仿真、OpenCV 视觉追踪与 Nav2 激光避障。
+                      深入 DDS QoS 策略、Topic/Service/Action、自定义接口、Gazebo 仿真、OpenCV 视觉、SLAM/Costmap 深度调参及 MoveIt 2 机械臂抓取。
                     </p>
                     <span className="inline-action">
                       进入 ROS 2 课程 <ChevronRight size={16} />
@@ -373,7 +513,7 @@ export function App() {
                     </span>
                     <h3 className="showcase-title">Arduino 实战与嵌入式底层</h3>
                     <p className="showcase-text">
-                      从非阻塞状态机、MPU6050 姿态融合、步进电机加减速与 PID 闭环调速，延伸至 CAN 总线电机协议、DMA 多通道电源监控、FreeRTOS 与无线 micro-ROS。
+                      从非阻塞状态机、MPU6050 姿态融合、步进加减速与 LoRa 遥控，延伸至工业 CAN 电机协议、DMA 电源监控、FOC 磁场定向控制与无线 micro-ROS。
                     </p>
                     <span className="inline-action" style={{ color: 'var(--accent-teal)' }}>
                       探索硬件与嵌入式课程 <ChevronRight size={16} />
@@ -391,7 +531,7 @@ export function App() {
                 <p className="eyebrow">Curriculum & Source Code</p>
                 <h2 className="section-title">源码驱动的交互式课程目录</h2>
                 <p className="section-subtitle">
-                  点击任意课程进入 Xcode 风格逐行源码工作室，支持一键复制代码、核对硬件引脚接线并记录云端笔记。
+                  点击任意课程进入 Xcode 风格逐行源码工作室，支持深度链接分享、一键复制代码与云端笔记同步。
                 </p>
               </div>
 
@@ -473,10 +613,7 @@ export function App() {
                       key={lesson.slug}
                       type="button"
                       className="lesson-card"
-                      onClick={() => {
-                        setSelectedSlug(lesson.slug);
-                        window.scrollTo({ top: 0, behavior: 'smooth' });
-                      }}
+                      onClick={() => navigateToLesson(lesson.slug)}
                     >
                       <div className="lesson-card-top">
                         <div className="lesson-num-track">
@@ -519,7 +656,7 @@ export function App() {
 
               {filteredLessons.length === 0 && (
                 <p style={{ textAlign: 'center', color: 'var(--ink-secondary)', padding: '40px 0' }}>
-                  未找到匹配的课程，试试搜索 “Topic”、“PID”、“I2C” 或 “FreeRTOS”。
+                  未找到匹配的课程，试试清除筛选条件或按 ⌘K 使用 Spotlight 检索。
                 </p>
               )}
             </div>
@@ -528,8 +665,11 @@ export function App() {
           {/* Interactive 4-Stage Learning Roadmap */}
           <RoadmapSection
             progressMap={progressMap}
-            onSelectLesson={(slug) => setSelectedSlug(slug)}
+            onSelectLesson={(slug) => navigateToLesson(slug)}
           />
+
+          {/* Interactive Robotics & Embedded Calculators */}
+          <EngineeringLab />
 
           {/* Apple Tech Specs Dark Band */}
           <SpecCompare />
@@ -547,6 +687,15 @@ export function App() {
           </div>
         </div>
       </footer>
+
+      {/* Spotlight Cmd+K Command Palette */}
+      <CommandPalette
+        open={spotlightOpen}
+        progressMap={progressMap}
+        onClose={() => setSpotlightOpen(false)}
+        onSelectLesson={(slug) => navigateToLesson(slug)}
+        onNavigateSection={(sectionId) => scrollToSection(sectionId)}
+      />
 
       {/* Cloud Sync & Learner Profile Modal */}
       {syncModalOpen && (
@@ -581,7 +730,7 @@ export function App() {
                   ? 'Neon PostgreSQL（持久化云端模式）'
                   : health.storage === 'local-memory'
                   ? 'Render / 本地 Express API（开发内存模式，配置 Neon DATABASE_URL 后自动持久化）'
-                  : '仅本地浏览器缓存（未连接后端 API）'}
+                  : '仅本地浏览器缓存（后端唤醒中或未连接）'}
               </strong>
             </p>
 
@@ -604,7 +753,7 @@ export function App() {
                 <button
                   type="submit"
                   className="btn-primary"
-                  style={{ height: 40, padding: '0 18px', fontSize: 13.5, flexShrink: 0 }}
+                  style={{ height: 40, padding: '0 18px', fontSize: 13.5 }}
                 >
                   切换并同步
                 </button>
@@ -613,7 +762,7 @@ export function App() {
 
             <div
               style={{
-                marginTop: 20,
+                marginTop: 18,
                 padding: '14px 16px',
                 borderRadius: 12,
                 background: 'var(--bg-subtle)',
@@ -621,8 +770,32 @@ export function App() {
                 color: 'var(--ink-secondary)',
               }}
             >
-              已完成进度：<strong>{completedCount} / {ALL_LESSONS.length}</strong> 课 · 已收藏{' '}
+              已完成进度：<strong>{completedCount} / {ALL_LESSONS.length}</strong> 课（{progressPct}%）· 已收藏{' '}
               <strong>{bookmarks.length}</strong> 节课程
+            </div>
+
+            <div style={{ display: 'flex', gap: 10, marginTop: 16, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                id="export-notes-btn"
+                className="btn-secondary"
+                style={{ height: 38, padding: '0 16px', fontSize: 13, flex: 1 }}
+                onClick={handleExportMarkdownNotes}
+              >
+                <Download size={14} />
+                导出笔记与进度 (.md)
+              </button>
+              <button
+                type="button"
+                id="reconnect-cloud-btn"
+                className="btn-secondary"
+                style={{ height: 38, padding: '0 16px', fontSize: 13, flex: 1 }}
+                onClick={handleReconnectCloud}
+                disabled={reconnecting}
+              >
+                <RefreshCw size={14} />
+                {reconnecting ? '正在重连...' : '重新检测云端连接'}
+              </button>
             </div>
           </div>
         </div>

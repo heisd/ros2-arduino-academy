@@ -2,7 +2,7 @@ import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
-import { initDatabase, getStorageMode } from './db/pool.js';
+import { initDatabase, getStorageMode, getPool, getFallbackStore } from './db/pool.js';
 import learnerRoutes from './routes/learner.js';
 import discussionRoutes from './routes/discussions.js';
 
@@ -44,6 +44,40 @@ app.get('/api/health', (req, res) => {
     storage: getStorageMode(),
     timestamp: new Date().toISOString(),
   });
+});
+
+app.get('/api/stats', async (req, res, next) => {
+  try {
+    const pool = getPool();
+    if (pool) {
+      const [learnersRes, discussionsRes, completedRes] = await Promise.all([
+        pool.query('SELECT COUNT(DISTINCT learner_id)::int AS count FROM learner_progress'),
+        pool.query('SELECT COUNT(*)::int AS count FROM lesson_discussions'),
+        pool.query('SELECT COUNT(*)::int AS count FROM learner_progress WHERE completed = TRUE'),
+      ]);
+      return res.json({
+        storage: getStorageMode(),
+        activeLearners: learnersRes.rows[0].count,
+        totalDiscussions: discussionsRes.rows[0].count,
+        totalCompletions: completedRes.rows[0].count,
+      });
+    }
+    const store = getFallbackStore();
+    const learners = new Set();
+    let completions = 0;
+    for (const [k, v] of store.progress.entries()) {
+      learners.add(k.split(':')[0]);
+      if (v.completed) completions++;
+    }
+    return res.json({
+      storage: getStorageMode(),
+      activeLearners: learners.size,
+      totalDiscussions: store.discussions.length,
+      totalCompletions: completions,
+    });
+  } catch (err) {
+    next(err);
+  }
 });
 
 app.use('/api/learner', learnerRoutes);

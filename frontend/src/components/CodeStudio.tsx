@@ -100,6 +100,7 @@ export const CodeStudio: React.FC<CodeStudioProps> = ({ files }) => {
     files[0]?.annotations[0]?.id ?? null
   );
   const [copied, setCopied] = useState(false);
+  const [fontSize, setFontSize] = useState(13);
   const codeBodyRef = useRef<HTMLDivElement | null>(null);
 
   const currentFile = files[activeFileIdx] || files[0];
@@ -174,6 +175,26 @@ export const CodeStudio: React.FC<CodeStudioProps> = ({ files }) => {
           </div>
           <div className="code-actions">
             <span className="code-filename">{currentFile.filename}</span>
+            <div className="font-size-group" aria-label="调整代码字号">
+              <button
+                type="button"
+                className="copy-btn"
+                style={{ padding: '4px 8px' }}
+                onClick={() => setFontSize((s) => Math.max(11, s - 1))}
+                title="缩小代码字号"
+              >
+                A-
+              </button>
+              <button
+                type="button"
+                className="copy-btn"
+                style={{ padding: '4px 8px' }}
+                onClick={() => setFontSize((s) => Math.min(16, s + 1))}
+                title="放大代码字号"
+              >
+                A+
+              </button>
+            </div>
             <button type="button" className="copy-btn" onClick={handleCopy} id="copy-source-btn">
               {copied ? <Check size={13} /> : <Copy size={13} />}
               {copied ? '已复制' : '复制源码'}
@@ -181,7 +202,7 @@ export const CodeStudio: React.FC<CodeStudioProps> = ({ files }) => {
           </div>
         </div>
 
-        <div className="code-body" ref={codeBodyRef}>
+        <div className="code-body" ref={codeBodyRef} style={{ fontSize: `${fontSize}px` }}>
           {lines.map((line, i) => {
             const lineNum = i + 1;
             const isHighlighted =

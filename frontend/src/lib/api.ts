@@ -44,19 +44,29 @@ function writeLocalCache(cache: LocalCache) {
   }
 }
 
-export async function fetchApiHealth(): Promise<ApiHealth> {
-  try {
-    const res = await fetch(`${API_BASE}/api/health`);
-    if (!res.ok) throw new Error('Health check failed');
-    return (await res.json()) as ApiHealth;
-  } catch {
-    return {
-      status: 'offline',
-      service: 'ros2-arduino-academy-api',
-      storage: 'offline',
-      timestamp: new Date().toISOString(),
-    };
+export async function fetchApiHealth(retries = 2): Promise<ApiHealth> {
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 6000);
+      const res = await fetch(`${API_BASE}/api/health`, { signal: controller.signal });
+      clearTimeout(timer);
+      if (res.ok) {
+        return (await res.json()) as ApiHealth;
+      }
+    } catch {
+      // Render free tier may be waking up from cold start
+    }
+    if (attempt < retries) {
+      await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
+    }
   }
+  return {
+    status: 'offline',
+    service: 'ros2-arduino-academy-api',
+    storage: 'offline',
+    timestamp: new Date().toISOString(),
+  };
 }
 
 export async function fetchLearnerState(learnerId: string): Promise<{
