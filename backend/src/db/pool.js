@@ -54,8 +54,24 @@ const fallbackStore = {
       code_snippet: 'rclc_executor_init(&executor, &support.context, 2, &allocator);',
       created_at: new Date(Date.now() - 3600000).toISOString(),
     },
+    {
+      id: 6,
+      lesson_slug: 'ros2-moveit2-arm',
+      author_name: '陆工 · 机械臂算法',
+      question: '实车调试 MoveIt 2 强烈建议把速度缩放系数先设到 0.25，并用 PlanningScene 把桌面建成碰撞盒！',
+      code_snippet: 'move_group.setMaxVelocityScalingFactor(0.25);',
+      created_at: new Date(Date.now() - 1800000).toISOString(),
+    },
+    {
+      id: 7,
+      lesson_slug: 'ros2-slam-tuning-costmap',
+      author_name: '苏同学 · 自主导航',
+      question: '把 cost_scaling_factor 从默认的 3.0 调到 4.5 并换成精确 footprint 后，小车过 75cm 办公室门丝滑多了！',
+      code_snippet: 'inflation_radius: 0.42\ncost_scaling_factor: 4.5',
+      created_at: new Date(Date.now() - 900000).toISOString(),
+    },
   ],
-  nextDiscussionId: 6,
+  nextDiscussionId: 8,
 };
 
 export async function initDatabase() {

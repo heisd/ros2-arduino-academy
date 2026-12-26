@@ -27,6 +27,7 @@ import {
 } from './lib/api';
 import { LessonDetail } from './components/LessonDetail';
 import { SpecCompare } from './components/SpecCompare';
+import { RoadmapSection } from './components/RoadmapSection';
 
 export function App() {
   const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
@@ -194,6 +195,18 @@ export function App() {
               onClick={() => handleSwitchTrackAndScroll('embedded')}
             >
               嵌入式底层
+            </button>
+            <button
+              type="button"
+              className="nav-link"
+              onClick={() => {
+                setSelectedSlug(null);
+                setTimeout(() => {
+                  document.getElementById('roadmap-section')?.scrollIntoView({ behavior: 'smooth' });
+                }, 60);
+              }}
+            >
+              学习路线
             </button>
             <button
               type="button"
@@ -511,6 +524,12 @@ export function App() {
               )}
             </div>
           </section>
+
+          {/* Interactive 4-Stage Learning Roadmap */}
+          <RoadmapSection
+            progressMap={progressMap}
+            onSelectLesson={(slug) => setSelectedSlug(slug)}
+          />
 
           {/* Apple Tech Specs Dark Band */}
           <SpecCompare />

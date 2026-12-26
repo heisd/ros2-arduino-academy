@@ -760,6 +760,123 @@ img {
   gap: 3px;
 }
 
+/* ---------- 4-Stage Learning Roadmap ---------- */
+.roadmap-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.roadmap-card {
+  min-width: 0;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  padding: 26px;
+  display: flex;
+  flex-direction: column;
+}
+
+.roadmap-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.roadmap-stage-code {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--accent-blue);
+  margin-bottom: 4px;
+}
+
+.roadmap-card-title {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: var(--ink-primary);
+  margin: 0;
+}
+
+.roadmap-stage-stat {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  background: #ffffff;
+  border: 1px solid var(--border-hairline);
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.roadmap-card-sub {
+  font-size: 14px;
+  color: var(--ink-secondary);
+  margin: 4px 0 14px;
+}
+
+.roadmap-lesson-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.roadmap-lesson-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border-hairline);
+  background: #ffffff;
+  cursor: pointer;
+  text-align: left;
+  transition: transform 0.16s var(--ease-apple), border-color 0.16s var(--ease-apple),
+    box-shadow 0.16s var(--ease-apple);
+}
+
+.roadmap-lesson-row:hover {
+  transform: translateY(-1px);
+  border-color: rgba(0, 113, 227, 0.35);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+}
+
+.roadmap-lesson-row.done {
+  border-color: rgba(36, 138, 61, 0.25);
+  background: rgba(255, 255, 255, 0.92);
+}
+
+.roadmap-lesson-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.roadmap-lesson-name {
+  font-size: 13.5px;
+  font-weight: 550;
+  color: var(--ink-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.roadmap-lesson-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
 /* ---------- Spec Comparison Tables (Apple Tech Specs Style) ---------- */
 .spec-grid {
   display: grid;
@@ -1497,6 +1614,7 @@ img {
   .studio-wrapper {
     grid-template-columns: 1fr;
   }
+  .roadmap-grid,
   .spec-grid,
   .detail-blocks {
     grid-template-columns: 1fr;

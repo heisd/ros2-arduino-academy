@@ -24,7 +24,8 @@ const TYPE_SET = new Set([
   'Trigger', 'TransformStamped', 'StaticTransformBroadcaster', 'LaunchDescription',
   'DeclareLaunchArgument', 'LaunchConfiguration', 'MultiThreadedExecutor',
   'ReentrantCallbackGroup', 'RingBuffer', 'TimerRegs', 'ImuSample', 'CmdFrame',
-  'MotorFeedback', 'PowerTelemetry', 'AxisState', 'IPAddress',
+  'MotorFeedback', 'PowerTelemetry', 'AxisState', 'IPAddress', 'MoveGroupInterface',
+  'RcPacket', 'ThreePhaseDuty', 'LoRa', 'SPI',
   'QueueHandle_t', 'TickType_t', 'Servo', 'Serial', 'Wire', 'Mode',
 ]);
 
