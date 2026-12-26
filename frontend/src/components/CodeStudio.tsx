@@ -19,12 +19,13 @@ const KEYWORD_SET = new Set([
 ]);
 
 const TYPE_SET = new Set([
-  'Node', 'Twist', 'LaserScan', 'QoSProfile', 'ReliabilityPolicy', 'HistoryPolicy',
-  'ActionServer', 'CancelResponse', 'GoalResponse', 'Fibonacci', 'Trigger',
-  'TransformStamped', 'StaticTransformBroadcaster', 'LaunchDescription',
+  'Node', 'Twist', 'LaserScan', 'Image', 'CvBridge', 'QoSProfile', 'ReliabilityPolicy',
+  'HistoryPolicy', 'ActionServer', 'CancelResponse', 'GoalResponse', 'Fibonacci',
+  'Trigger', 'TransformStamped', 'StaticTransformBroadcaster', 'LaunchDescription',
   'DeclareLaunchArgument', 'LaunchConfiguration', 'MultiThreadedExecutor',
   'ReentrantCallbackGroup', 'RingBuffer', 'TimerRegs', 'ImuSample', 'CmdFrame',
-  'QueueHandle_t', 'TickType_t', 'Servo', 'Serial', 'Mode',
+  'MotorFeedback', 'PowerTelemetry', 'AxisState', 'IPAddress',
+  'QueueHandle_t', 'TickType_t', 'Servo', 'Serial', 'Wire', 'Mode',
 ]);
 
 function highlightLine(line: string, language: CodeFile['language']): React.ReactNode {
@@ -43,21 +44,22 @@ function highlightLine(line: string, language: CodeFile['language']): React.Reac
   }
 
   // Split single-line comments first
-  const commentRegex = language === 'python' ? /(#.*)$/ : /(\/\/.*)$/;
+  const isHashCommentLang = language === 'python' || language === 'yaml' || language === 'bash';
+  const commentRegex = isHashCommentLang ? /(#.*)$/ : /(\/\/.*)$/;
   const commentMatch = line.match(commentRegex);
   let codePart = line;
   let commentPart = '';
 
   if (commentMatch && commentMatch.index !== undefined) {
     // Make sure '#' isn't a C preprocessor directive
-    const isPreprocessor = language !== 'python' && line.trimStart().startsWith('#');
+    const isPreprocessor = !isHashCommentLang && line.trimStart().startsWith('#');
     if (!isPreprocessor) {
       codePart = line.slice(0, commentMatch.index);
       commentPart = commentMatch[1];
     }
   }
 
-  if (language !== 'python' && codePart.trimStart().startsWith('#')) {
+  if (!isHashCommentLang && codePart.trimStart().startsWith('#')) {
     return (
       <>
         <span className="tok-prep">{codePart}</span>

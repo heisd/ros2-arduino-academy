@@ -11,6 +11,7 @@ import {
 import { ALL_LESSONS, TRACKS, getTrackMeta } from './data/curriculum';
 import type {
   ApiHealth,
+  Difficulty,
   LearnerNoteRecord,
   LearnerProgressRecord,
   TrackId,
@@ -30,6 +31,8 @@ import { SpecCompare } from './components/SpecCompare';
 export function App() {
   const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
   const [activeTrack, setActiveTrack] = useState<'all' | TrackId>('all');
+  const [activeDifficulty, setActiveDifficulty] = useState<'all' | Difficulty>('all');
+  const [onlyBookmarked, setOnlyBookmarked] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
   const [learnerId, setLearnerId] = useState<string>(() => getOrCreateLearnerId());
@@ -77,6 +80,8 @@ export function App() {
     const q = searchQuery.trim().toLowerCase();
     return ALL_LESSONS.filter((lesson) => {
       if (activeTrack !== 'all' && lesson.track !== activeTrack) return false;
+      if (activeDifficulty !== 'all' && lesson.difficulty !== activeDifficulty) return false;
+      if (onlyBookmarked && !bookmarks.includes(lesson.slug)) return false;
       if (!q) return true;
       return (
         lesson.title.toLowerCase().includes(q) ||
@@ -84,12 +89,14 @@ export function App() {
         lesson.concepts.some((c) => c.toLowerCase().includes(q))
       );
     });
-  }, [activeTrack, searchQuery]);
+  }, [activeTrack, activeDifficulty, onlyBookmarked, bookmarks, searchQuery]);
 
   const completedCount = useMemo(
     () => ALL_LESSONS.filter((l) => progressMap[l.slug]?.completed).length,
     [progressMap]
   );
+
+  const progressPct = Math.round((completedCount / ALL_LESSONS.length) * 100);
 
   const handleToggleComplete = async (slug: string, quizScore = 0) => {
     const current = Boolean(progressMap[slug]?.completed);
@@ -268,7 +275,7 @@ export function App() {
                     className="btn-secondary"
                     onClick={() => handleSwitchTrackAndScroll('all')}
                   >
-                    浏览 12 节完整体系课
+                    浏览 {ALL_LESSONS.length} 节完整体系课
                   </button>
                 </div>
 
@@ -281,7 +288,7 @@ export function App() {
 
                 <div className="hero-metrics">
                   <div className="metric-card">
-                    <div className="metric-value">12 节体系课</div>
+                    <div className="metric-value">{ALL_LESSONS.length} 节体系课</div>
                     <div className="metric-label">覆盖 ROS 2、Arduino 与嵌入式底层</div>
                   </div>
                   <div className="metric-card">
@@ -329,7 +336,7 @@ export function App() {
                     </span>
                     <h3 className="showcase-title">ROS 2 机器人软件架构</h3>
                     <p className="showcase-text">
-                      深入 DDS QoS 策略、Topic/Service/Action 三大通信模型、TF2 坐标树、Launch 参数编排与 Nav2 激光雷达防碰撞避障，附完整 Python 与 C++ 对照源码。
+                      深入 DDS QoS 策略、Topic/Service/Action 三大通信模型、自定义消息接口、URDF/Xacro Gazebo 仿真、OpenCV 视觉追踪与 Nav2 激光避障。
                     </p>
                     <span className="inline-action">
                       进入 ROS 2 课程 <ChevronRight size={16} />
@@ -353,7 +360,7 @@ export function App() {
                     </span>
                     <h3 className="showcase-title">Arduino 实战与嵌入式底层</h3>
                     <p className="showcase-text">
-                      从非阻塞 millis() 状态机、传感器中值滤波、编码器 PID 闭环调速，延伸至 UART/I2C/SPI 环形队列、20kHz 定时器寄存器、FreeRTOS 与 ROS 2 串口桥接。
+                      从非阻塞状态机、MPU6050 姿态融合、步进电机加减速与 PID 闭环调速，延伸至 CAN 总线电机协议、DMA 多通道电源监控、FreeRTOS 与无线 micro-ROS。
                     </p>
                     <span className="inline-action" style={{ color: 'var(--accent-teal)' }}>
                       探索硬件与嵌入式课程 <ChevronRight size={16} />
@@ -405,10 +412,41 @@ export function App() {
                     id="curriculum-search-input"
                     type="search"
                     className="search-input"
-                    placeholder="搜索课程，如 QoS、PID、FreeRTOS..."
+                    placeholder="搜索 QoS、CAN、PID、micro-ROS..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                   />
+                </div>
+              </div>
+
+              <div className="catalog-subbar">
+                <div className="difficulty-chips" aria-label="按难度和收藏筛选">
+                  {(['all', '入门', '进阶', '实战'] as const).map((level) => (
+                    <button
+                      key={level}
+                      type="button"
+                      className={`filter-chip ${activeDifficulty === level ? 'active' : ''}`}
+                      onClick={() => setActiveDifficulty(level)}
+                    >
+                      {level === 'all' ? '全部难度' : level}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    id="filter-bookmarks-btn"
+                    className={`filter-chip ${onlyBookmarked ? 'bookmark-active' : ''}`}
+                    onClick={() => setOnlyBookmarked((v) => !v)}
+                  >
+                    <Bookmark size={12} fill={onlyBookmarked ? 'currentColor' : 'none'} />
+                    我的收藏 ({bookmarks.length})
+                  </button>
+                </div>
+
+                <div className="progress-inline">
+                  <span>学习进度 {completedCount}/{ALL_LESSONS.length} ({progressPct}%)</span>
+                  <div className="progress-track" aria-hidden="true">
+                    <div className="progress-fill" style={{ width: `${progressPct}%` }} />
+                  </div>
                 </div>
               </div>
 

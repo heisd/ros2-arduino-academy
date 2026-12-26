@@ -38,8 +38,24 @@ const fallbackStore = {
       code_snippet: 'frame = struct.pack("<BBffB", 0xAA, 0x55, linear_x, angular_z, crc)',
       created_at: new Date(Date.now() - 3600000 * 5).toISOString(),
     },
+    {
+      id: 4,
+      lesson_slug: 'embedded-can-bus-motor',
+      author_name: '周工 · 运动控制',
+      question: '调试 4 路无刷关节电机时，建议先断电用万用表确认 CAN_H/CAN_L 阻值是 60Ω，能少走很多弯路。',
+      code_snippet: 'sudo ip link set can0 up type can bitrate 1000000 && candump can0',
+      created_at: new Date(Date.now() - 3600000 * 3).toISOString(),
+    },
+    {
+      id: 5,
+      lesson_slug: 'bridge-esp32-microros-wifi',
+      author_name: 'Kira · 创客',
+      question: 'ESP32 用 Wi-Fi UDP 跑 micro-ROS 时，千万注意路由器 AP 隔离要关闭，且 Executor 句柄数要算够！',
+      code_snippet: 'rclc_executor_init(&executor, &support.context, 2, &allocator);',
+      created_at: new Date(Date.now() - 3600000).toISOString(),
+    },
   ],
-  nextDiscussionId: 4,
+  nextDiscussionId: 6,
 };
 
 export async function initDatabase() {

@@ -545,6 +545,82 @@ img {
   box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.14);
 }
 
+.catalog-subbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 24px;
+  padding: 14px 18px;
+  background: #ffffff;
+  border: 1px solid var(--border-hairline);
+  border-radius: 14px;
+}
+
+.difficulty-chips {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-subtle);
+  color: var(--ink-secondary);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.18s var(--ease-apple);
+}
+
+.filter-chip:hover {
+  color: var(--ink-primary);
+  border-color: var(--border-strong);
+}
+
+.filter-chip.active {
+  background: var(--ink-primary);
+  border-color: var(--ink-primary);
+  color: #ffffff;
+}
+
+.filter-chip.bookmark-active {
+  background: var(--accent-blue-soft);
+  border-color: rgba(0, 113, 227, 0.35);
+  color: var(--accent-blue);
+}
+
+.progress-inline {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12.5px;
+  color: var(--ink-secondary);
+}
+
+.progress-track {
+  width: 140px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: #e5e5ea;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--accent-blue);
+  transition: width 0.35s var(--ease-apple);
+}
+
 .lesson-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

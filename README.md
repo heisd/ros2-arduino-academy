@@ -4,8 +4,9 @@
 
 ## 核心特性
 
-- **12 节源码驱动体系课**：每节课提供可直接编译/运行的真实源码（Python `rclpy`、C++ `rclcpp`、Arduino `.ino`、STM32/ESP32 嵌入式 C）。
+- **20 节源码驱动体系课**：覆盖 ROS 2（8 课：DDS/QoS、Topic/Service/Action、TF2/Launch、Nav2 避障、自定义接口包、URDF/Xacro Gazebo 仿真、OpenCV 视觉追踪）、Arduino（5 课：状态机、超声滤波、PID、MPU6050 互补滤波、步进电机加减速归零）、嵌入式底层（5 课：UART/I2C/SPI 无锁队列、20kHz PWM/ISR、FreeRTOS、工业 CAN 电机协议、DMA 多通道 ADC 电源监控）与软硬协同（2 课：USB 串口 CRC8 桥接、ESP32 Wi-Fi micro-ROS）。
 - **Xcode 风格逐行源码精讲**：点击右侧知识点卡片自动联动高亮对应源码行区间，点击代码行也可反向定位解释与工程实战提示。
+- **多维筛选与进度追踪**：支持按课程方向、难度（入门/进阶/实战）、收藏状态与关键词即时筛选，顶部与目录实时展示掌握进度条。
 - **硬件接线规范 & 架构速查表**：提供传感器/电机引脚接线表、ROS 2 通信原语（Topic/Service/Action/TF2）与嵌入式硬件总线（UART/I2C/SPI/CAN）工程对照表。
 - **全栈云端持久化（Vercel + Render + Neon）**：学习进度打卡、收藏、个人调试笔记与课程问答社区均持久化存储在 **Neon PostgreSQL** 数据库中。
 
