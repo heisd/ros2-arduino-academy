@@ -44,8 +44,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     }).slice(0, 10);
 
     const quickNav = [
-      { id: 'curriculum-section', label: '浏览 24 节全部课程目录', sub: '页面区域' },
-      { id: 'roadmap-section', label: '查看四阶段机器人学习路线图', sub: '页面区域' },
+      { id: 'curriculum-section', label: `浏览 ${ALL_LESSONS.length} 节全部课程目录`, sub: '页面区域' },
+      { id: 'roadmap-section', label: '查看五阶段机器人学习路线图', sub: '页面区域' },
       { id: 'lab-section', label: '打开机器人与嵌入式工程计算器', sub: 'PWM / 差速 / ADC' },
       { id: 'specs-section', label: '查看 ROS 2 与硬件总线速查表', sub: '工程参考' },
     ].filter((nav) => !q || nav.label.toLowerCase().includes(q) || nav.sub.toLowerCase().includes(q));

@@ -1,11 +1,13 @@
 import { ros2Lessons } from './lessonsRos2';
 import { ros2ExtraLessons } from './lessonsRos2Extra';
 import { ros2AdvancedLessons } from './lessonsRos2Advanced';
+import { ros2IndustrialLessons } from './lessonsRos2Industrial';
 import { arduinoLessons } from './lessonsArduino';
 import { arduinoExtraLessons } from './lessonsArduinoExtra';
 import { embeddedAndBridgeLessons } from './lessonsEmbedded';
 import { embeddedExtraLessons } from './lessonsEmbeddedExtra';
 import { wirelessAndFocLessons } from './lessonsWirelessAndFoc';
+import { advancedHardwareBridgeLessons } from './lessonsAdvancedBridge';
 import type { Lesson, TrackId } from '../types';
 
 export interface TrackMeta {
@@ -23,6 +25,7 @@ export interface RoadmapStage {
   title: string;
   subtitle: string;
   lessonSlugs: string[];
+  capstone?: boolean;
 }
 
 export const TRACKS: TrackMeta[] = [
@@ -30,9 +33,9 @@ export const TRACKS: TrackMeta[] = [
     id: 'ros2',
     name: 'ROS 2 核心编程',
     shortName: 'ROS 2',
-    tagline: 'Humble / Jazzy · 10 节完整源码工程课',
+    tagline: 'Humble / Jazzy · 13 节完整工程源码课',
     description:
-      '覆盖 DDS/QoS、Topic/Service/Action、TF2/Launch、自定义接口、Gazebo 仿真、OpenCV 视觉、SLAM 调参、Nav2 与 MoveIt 2 机械臂。',
+      '涵盖 DDS/QoS、Topic/Service/Action、TF2/Launch、自定义接口、Gazebo 仿真、OpenCV、SLAM/Nav2、MoveIt 2、BehaviorTree、Lifecycle 与 Docker 部署。',
     badgeColor: '#0071E3',
     image: '/images/ros2-architecture.jpg',
   },
@@ -40,9 +43,9 @@ export const TRACKS: TrackMeta[] = [
     id: 'arduino',
     name: 'Arduino 硬件实战',
     shortName: 'Arduino',
-    tagline: 'C++ 固件 · 6 节传感融合、运动控制与无线遥控课',
+    tagline: 'C++ 固件 · 7 节传感融合、运动控制与无线编队课',
     description:
-      '涵盖 millis() 非阻塞状态机、超声滤波、编码器 PID、MPU6050 互补滤波、步进电机梯形加减速与 LoRa/BLE 失控保护遥控。',
+      '涵盖 millis() 状态机、超声滤波、编码器 PID、MPU6050 互补滤波、步进梯形加减速、LoRa 远距失控保护与 ESP-NOW 毫秒级多机编队。',
     badgeColor: '#00878F',
     image: '/images/arduino-hardware.jpg',
   },
@@ -50,35 +53,39 @@ export const TRACKS: TrackMeta[] = [
     id: 'embedded',
     name: '嵌入式系统底层',
     shortName: '嵌入式底层',
-    tagline: 'STM32 / ESP32 · 6 节总线、DMA、RTOS 与 FOC 课',
+    tagline: 'STM32 / ESP32 · 7 节总线、RTOS、FOC 与 EKF 课',
     description:
-      '深入 UART/I2C/SPI 无锁队列、20kHz 定时器 PWM、FreeRTOS 多任务、工业 CAN 电机协议、DMA 电源监控与无刷 FOC 磁场定向控制。',
+      '深入 UART/I2C/SPI 无锁队列、20kHz 定时器 PWM、FreeRTOS、工业 CAN 电机协议、DMA 电源监控、FOC 磁场定向与嵌入式 EKF 位姿融合。',
     badgeColor: '#1D1D1F',
   },
   {
     id: 'bridge',
     name: 'ROS 2 × 嵌入式协同',
     shortName: '软硬协同',
-    tagline: '2 节端到端联调 · USB 串口桥接与 Wi-Fi micro-ROS',
+    tagline: '3 节端到端联调 · 串口桥接、Wi-Fi micro-ROS 与 ros2_control',
     description:
-      '打通上位机 ROS 2 与下位机 MCU 的有线/无线双向通信，掌握 CRC8 校验、差速逆运动学及 ESP32 Wi-Fi 原生 micro-ROS。',
+      '打通上位机与下位机全部主流对接路径：USB 串口 CRC8 协议、ESP32 Wi-Fi 原生 micro-ROS 与工业级 ros2_control SystemInterface 插件。',
     badgeColor: '#2563EB',
   },
 ];
 
-// Organize logically by track and auto-assign clean sequential 01..24 numbering
+// Organize logically by track and auto-assign clean sequential 01..30 numbering
 const grouped: Lesson[] = [
   ...ros2Lessons,
   ...ros2ExtraLessons,
   ...ros2AdvancedLessons,
+  ...ros2IndustrialLessons,
   ...arduinoLessons,
   ...arduinoExtraLessons,
   ...wirelessAndFocLessons.filter((l) => l.track === 'arduino'),
+  ...advancedHardwareBridgeLessons.filter((l) => l.track === 'arduino'),
   ...embeddedAndBridgeLessons.filter((l) => l.track === 'embedded'),
   ...embeddedExtraLessons.filter((l) => l.track === 'embedded'),
   ...wirelessAndFocLessons.filter((l) => l.track === 'embedded'),
+  ...advancedHardwareBridgeLessons.filter((l) => l.track === 'embedded'),
   ...embeddedAndBridgeLessons.filter((l) => l.track === 'bridge'),
   ...embeddedExtraLessons.filter((l) => l.track === 'bridge'),
+  ...advancedHardwareBridgeLessons.filter((l) => l.track === 'bridge'),
 ];
 
 export const ALL_LESSONS: Lesson[] = grouped.map((lesson, idx) => ({
@@ -137,6 +144,20 @@ export const ROADMAP_STAGES: RoadmapStage[] = [
       'ros2-moveit2-arm',
       'bridge-ros2-arduino-serial',
       'bridge-esp32-microros-wifi',
+    ],
+  },
+  {
+    stage: 'STAGE 05 · CAPSTONE',
+    title: '商业级系统工程：行为树、EKF、编队与容器化部署',
+    subtitle: '掌握商用机器人落地最后一块拼图：BT.CPP 任务编排、Lifecycle、EKF 抗打滑融合、ESP-NOW 编队、ros2_control 插件与 Docker + Foxglove 远程运维。',
+    capstone: true,
+    lessonSlugs: [
+      'ros2-behavior-trees-nav2',
+      'ros2-lifecycle-rosbag',
+      'ros2-docker-foxglove',
+      'arduino-espnow-swarm',
+      'embedded-kalman-ekf-odom',
+      'bridge-ros2-control-hardware',
     ],
   },
 ];

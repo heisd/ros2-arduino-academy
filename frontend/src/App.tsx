@@ -371,7 +371,7 @@ export function App() {
             嵌入式系统底层
           </button>
           <button type="button" className="mobile-drawer-link" onClick={() => scrollToSection('roadmap-section')}>
-            四阶段学习路线图
+            五阶段学习路线图
           </button>
           <button type="button" className="mobile-drawer-link" onClick={() => scrollToSection('lab-section')}>
             在线工程计算器（PWM / 差速 / ADC）

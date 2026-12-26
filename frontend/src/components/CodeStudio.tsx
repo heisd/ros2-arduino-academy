@@ -25,7 +25,8 @@ const TYPE_SET = new Set([
   'DeclareLaunchArgument', 'LaunchConfiguration', 'MultiThreadedExecutor',
   'ReentrantCallbackGroup', 'RingBuffer', 'TimerRegs', 'ImuSample', 'CmdFrame',
   'MotorFeedback', 'PowerTelemetry', 'AxisState', 'IPAddress', 'MoveGroupInterface',
-  'RcPacket', 'ThreePhaseDuty', 'LoRa', 'SPI',
+  'RcPacket', 'ThreePhaseDuty', 'LoRa', 'SPI', 'LifecycleNode', 'SwarmCmd',
+  'PoseEkf', 'DiffBotHardware', 'SystemInterface', 'CheckBatteryOK', 'WiFi',
   'QueueHandle_t', 'TickType_t', 'Servo', 'Serial', 'Wire', 'Mode',
 ]);
 
@@ -248,7 +249,9 @@ export const CodeStudio: React.FC<CodeStudioProps> = ({ files }) => {
               onClick={() => handleAnnotationClick(ann.id, ann.startLine)}
             >
               <div className="annotation-top">
-                <span className="annotation-title">{ann.title}</span>
+                <span className="annotation-title">
+                  <InlineText text={ann.title} />
+                </span>
                 <span className="line-range-badge">
                   L{ann.startLine}–{ann.endLine}
                 </span>

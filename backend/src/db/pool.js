@@ -70,8 +70,24 @@ const fallbackStore = {
       code_snippet: 'inflation_radius: 0.42\ncost_scaling_factor: 4.5',
       created_at: new Date(Date.now() - 900000).toISOString(),
     },
+    {
+      id: 8,
+      lesson_slug: 'ros2-behavior-trees-nav2',
+      author_name: '高工 · 商用服务机器人',
+      question: '用 ReactiveFallback 把电量检测挂在最外层后，巡检途中低电会自动 halt 导航无缝返航充电，再也不怕半路趴窝！',
+      code_snippet: '<ReactiveFallback name="BatterySafetyGuard">',
+      created_at: new Date(Date.now() - 600000).toISOString(),
+    },
+    {
+      id: 9,
+      lesson_slug: 'bridge-ros2-control-hardware',
+      author_name: '韩工 · 系统架构',
+      question: '把底盘封装成 ros2_control SystemInterface 后，同一套 Nav2 配置在 Gazebo 仿真和实车 CAN 底盘之间切换只改一行 URDF！',
+      code_snippet: 'PLUGINLIB_EXPORT_CLASS(robot_hardware::DiffBotHardware, hardware_interface::SystemInterface)',
+      created_at: new Date(Date.now() - 300000).toISOString(),
+    },
   ],
-  nextDiscussionId: 8,
+  nextDiscussionId: 10,
 };
 
 export async function initDatabase() {

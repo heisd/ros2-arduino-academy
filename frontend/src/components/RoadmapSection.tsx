@@ -22,9 +22,9 @@ export const RoadmapSection: React.FC<RoadmapSectionProps> = ({
       <div className="container">
         <div className="section-header centered">
           <p className="eyebrow">Structured Learning Path</p>
-          <h2 className="section-title">四阶段机器人工程师成长路线图</h2>
+          <h2 className="section-title">五阶段机器人工程师成长路线图</h2>
           <p className="section-subtitle">
-            从第一行 ROS 2 节点与 Arduino 非阻塞代码出发，循序渐进掌握感知闭环、工业嵌入式底层，直至完成自主导航与 MoveIt 2 机械臂抓取。
+            从第一行 ROS 2 节点与 Arduino 非阻塞代码出发，覆盖感知闭环、工业嵌入式底层、自主导航机械臂，直至商业级行为树与容器化部署。
           </p>
         </div>
 
@@ -37,7 +37,10 @@ export const RoadmapSection: React.FC<RoadmapSectionProps> = ({
             const stagePct = lessons.length > 0 ? Math.round((doneCount / lessons.length) * 100) : 0;
 
             return (
-              <article key={stage.stage} className="roadmap-card">
+              <article
+                key={stage.stage}
+                className={`roadmap-card ${stage.capstone ? 'capstone' : ''}`}
+              >
                 <div className="roadmap-card-head">
                   <div>
                     <span className="roadmap-stage-code">{stage.stage}</span>

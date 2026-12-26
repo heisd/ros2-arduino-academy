@@ -777,6 +777,16 @@ img {
   flex-direction: column;
 }
 
+.roadmap-card.capstone {
+  grid-column: 1 / -1;
+}
+
+.roadmap-card.capstone .roadmap-lesson-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
 .roadmap-card-head {
   display: flex;
   align-items: flex-start;
@@ -2013,6 +2023,7 @@ img {
     grid-template-columns: 1fr;
   }
   .roadmap-grid,
+  .roadmap-card.capstone .roadmap-lesson-list,
   .spec-grid,
   .lab-grid,
   .detail-blocks {
