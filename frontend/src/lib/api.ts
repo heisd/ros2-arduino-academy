@@ -231,3 +231,89 @@ export async function postDiscussion(payload: {
     return null;
   }
 }
+
+const PRACTICE_CACHE_KEY = 'robostudio_practice_v1';
+
+function readPracticeCache(): Record<string, import('../types').PracticeAttemptRecord> {
+  try {
+    const raw = localStorage.getItem(PRACTICE_CACHE_KEY);
+    if (raw) return JSON.parse(raw) as Record<string, import('../types').PracticeAttemptRecord>;
+  } catch {
+    // ignore
+  }
+  return {};
+}
+
+function writePracticeCache(map: Record<string, import('../types').PracticeAttemptRecord>) {
+  try {
+    localStorage.setItem(PRACTICE_CACHE_KEY, JSON.stringify(map));
+  } catch {
+    // ignore
+  }
+}
+
+export async function fetchPracticeAttempts(
+  learnerId: string
+): Promise<Record<string, import('../types').PracticeAttemptRecord>> {
+  const local = readPracticeCache();
+  try {
+    const res = await fetch(`${API_BASE}/api/learner/${encodeURIComponent(learnerId)}/practice`);
+    if (!res.ok) throw new Error('Failed to fetch practice attempts');
+    const data = (await res.json()) as {
+      attempts: import('../types').PracticeAttemptRecord[];
+    };
+    const merged: Record<string, import('../types').PracticeAttemptRecord> = { ...local };
+    for (const item of data.attempts) {
+      merged[item.question_id] = item;
+    }
+    writePracticeCache(merged);
+    return merged;
+  } catch {
+    return local;
+  }
+}
+
+export async function savePracticeAttempt(
+  learnerId: string,
+  questionId: string,
+  selectedIndex: number,
+  isCorrect: boolean
+): Promise<import('../types').PracticeAttemptRecord> {
+  const local = readPracticeCache();
+  const optimistic: import('../types').PracticeAttemptRecord = {
+    question_id: questionId,
+    selected_index: selectedIndex,
+    is_correct: isCorrect,
+    updated_at: new Date().toISOString(),
+  };
+  local[questionId] = optimistic;
+  writePracticeCache(local);
+
+  try {
+    const res = await fetch(`${API_BASE}/api/learner/${encodeURIComponent(learnerId)}/practice`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ questionId, selectedIndex, isCorrect }),
+    });
+    if (res.ok) {
+      const data = (await res.json()) as { attempt: import('../types').PracticeAttemptRecord };
+      local[questionId] = data.attempt;
+      writePracticeCache(local);
+      return data.attempt;
+    }
+  } catch {
+    // keep optimistic local cache
+  }
+  return optimistic;
+}
+
+export async function resetPracticeAttempts(learnerId: string): Promise<void> {
+  writePracticeCache({});
+  try {
+    await fetch(`${API_BASE}/api/learner/${encodeURIComponent(learnerId)}/practice`, {
+      method: 'DELETE',
+    });
+  } catch {
+    // ignore offline reset error
+  }
+}

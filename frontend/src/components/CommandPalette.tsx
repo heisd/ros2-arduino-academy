@@ -8,6 +8,7 @@ interface CommandPaletteProps {
   progressMap: Record<string, LearnerProgressRecord>;
   onClose: () => void;
   onSelectLesson: (slug: string) => void;
+  onOpenPractice: () => void;
   onNavigateSection: (sectionId: string) => void;
 }
 
@@ -16,6 +17,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   progressMap,
   onClose,
   onSelectLesson,
+  onOpenPractice,
   onNavigateSection,
 }) => {
   const [query, setQuery] = useState('');
@@ -44,6 +46,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     }).slice(0, 10);
 
     const quickNav = [
+      { id: '__practice__', label: '进入题库练习与 15 题模拟考（61 道工程实战题）', sub: '习题页面 /practice' },
       { id: 'curriculum-section', label: `浏览 ${ALL_LESSONS.length} 节全部课程目录`, sub: '页面区域' },
       { id: 'roadmap-section', label: '查看五阶段机器人学习路线图', sub: '页面区域' },
       { id: 'lab-section', label: '打开机器人与嵌入式工程计算器', sub: 'PWM / 差速 / ADC' },
@@ -74,6 +77,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     if (!item) return;
     if (item.kind === 'lesson') {
       onSelectLesson(item.slug);
+    } else if (item.id === '__practice__') {
+      onOpenPractice();
     } else {
       onNavigateSection(item.id);
     }

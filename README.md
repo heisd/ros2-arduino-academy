@@ -6,6 +6,7 @@
 
 - **30 节源码驱动体系课**：覆盖 ROS 2（13 课：DDS/QoS、Topic/Service/Action、TF2/Launch、自定义接口、Gazebo 仿真、OpenCV 视觉追踪、Nav2 避障、SLAM & Costmap 深度调参、MoveIt 2 机械臂抓取、BehaviorTree 任务编排、Lifecycle & Rosbag2、Docker & Foxglove 远程监控）、Arduino（7 课：非阻塞状态机、超声滤波、PID、MPU6050 互补滤波、步进加减速归零、LoRa 失控保护遥控、ESP-NOW 毫秒级多机编队）、嵌入式底层（7 课：UART/I2C/SPI 无锁队列、20kHz PWM/ISR、FreeRTOS、工业 CAN 电机协议、DMA 电源监控、无刷 FOC/SVPWM、嵌入式 EKF 里程计融合）与软硬协同（3 课：USB 串口 CRC8 桥接、ESP32 Wi-Fi micro-ROS、`ros2_control` 硬件插件）。
 - **五阶段交互式学习路线图**：按「基础启航 → 感知闭环 → 实时底层 → 导航与机械臂 → Capstone 商业级系统工程」五阶段呈现学习路径与实时掌握进度，点击任意课程直达源码精讲。
+- **专属实战题库与模拟考页面（`/practice` · 61 道工程题）**：涵盖全部 30 课自测题 + 30 道新增场景排错题，支持按方向/难度/错题本筛选、键盘快捷键答题、答题卡跳题、15 题随机模拟综合考与成绩分析，并自动同步错题本至 Neon 数据库。
 - **在线机器人工程计算器**：内置 STM32 定时器 PWM（PSC/ARR）、ROS 2 差速底盘逆运动学（vx/ωz → 左/右轮 RPM）及锂电池 ADC 分压耐压安全校验三合一实验台。
 - **Xcode 风格逐行源码精讲 + `⌘K` Spotlight 快搜**：支持字号缩放（A-/A+）、点击联动高亮、`/lesson/:slug` URL 深度链接与浏览器前进/后退，并可一键导出 `.md` 学习笔记。
 - **多维筛选与进度追踪**：支持按课程方向、难度（入门/进阶/实战）、收藏状态与关键词即时筛选，顶部与目录实时展示掌握进度条。

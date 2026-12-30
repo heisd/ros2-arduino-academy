@@ -12,19 +12,24 @@ import {
   X,
 } from 'lucide-react';
 import { ALL_LESSONS, TRACKS, getTrackMeta } from './data/curriculum';
+import { ALL_PRACTICE_QUESTIONS } from './data/practiceBank';
 import type {
   ApiHealth,
   Difficulty,
   LearnerNoteRecord,
   LearnerProgressRecord,
+  PracticeAttemptRecord,
   TrackId,
 } from './types';
 import {
   fetchApiHealth,
   fetchLearnerState,
+  fetchPracticeAttempts,
   getOrCreateLearnerId,
+  resetPracticeAttempts,
   saveLessonNote,
   saveLessonProgress,
+  savePracticeAttempt,
   setCustomLearnerId,
   toggleLessonBookmark,
 } from './lib/api';
@@ -33,19 +38,29 @@ import { SpecCompare } from './components/SpecCompare';
 import { RoadmapSection } from './components/RoadmapSection';
 import { EngineeringLab } from './components/EngineeringLab';
 import { CommandPalette } from './components/CommandPalette';
+import { PracticeCenter } from './components/PracticeCenter';
 
 const DEFAULT_TITLE = 'RoboStudio — ROS 2、Arduino 与嵌入式系统编程学院';
 
-function readSlugFromUrl(): string | null {
-  const match = window.location.pathname.match(/^\/lesson\/([a-zA-Z0-9_-]+)\/?$/);
-  if (match && ALL_LESSONS.some((l) => l.slug === match[1])) {
-    return match[1];
+type RouteState =
+  | { view: 'home' }
+  | { view: 'practice' }
+  | { view: 'lesson'; slug: string };
+
+function readRouteFromUrl(): RouteState {
+  const path = window.location.pathname;
+  if (path === '/practice' || path === '/practice/') {
+    return { view: 'practice' };
   }
-  return null;
+  const match = path.match(/^\/lesson\/([a-zA-Z0-9_-]+)\/?$/);
+  if (match && ALL_LESSONS.some((l) => l.slug === match[1])) {
+    return { view: 'lesson', slug: match[1] };
+  }
+  return { view: 'home' };
 }
 
 export function App() {
-  const [selectedSlug, setSelectedSlug] = useState<string | null>(() => readSlugFromUrl());
+  const [route, setRoute] = useState<RouteState>(() => readRouteFromUrl());
   const [activeTrack, setActiveTrack] = useState<'all' | TrackId>('all');
   const [activeDifficulty, setActiveDifficulty] = useState<'all' | Difficulty>('all');
   const [onlyBookmarked, setOnlyBookmarked] = useState(false);
@@ -59,6 +74,7 @@ export function App() {
   const [progressMap, setProgressMap] = useState<Record<string, LearnerProgressRecord>>({});
   const [notesMap, setNotesMap] = useState<Record<string, LearnerNoteRecord>>({});
   const [bookmarks, setBookmarks] = useState<string[]>([]);
+  const [practiceAttempts, setPracticeAttempts] = useState<Record<string, PracticeAttemptRecord>>({});
   const [health, setHealth] = useState<ApiHealth>({
     status: 'checking',
     service: 'ros2-arduino-academy-api',
@@ -67,20 +83,35 @@ export function App() {
   });
   const [syncModalOpen, setSyncModalOpen] = useState(false);
 
-  // URL Deep-Linking & Browser Back/Forward sync
-  const navigateToLesson = useCallback((slug: string | null) => {
-    setSelectedSlug(slug);
+  const pushRoute = useCallback((next: RouteState) => {
+    setRoute(next);
     setMobileMenuOpen(false);
-    const targetPath = slug ? `/lesson/${slug}` : '/';
+    const targetPath =
+      next.view === 'practice'
+        ? '/practice'
+        : next.view === 'lesson'
+        ? `/lesson/${next.slug}`
+        : '/';
     if (window.location.pathname !== targetPath) {
-      window.history.pushState({ slug }, '', targetPath);
+      window.history.pushState(next, '', targetPath);
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
+  const navigateToLesson = useCallback(
+    (slug: string | null) => {
+      pushRoute(slug ? { view: 'lesson', slug } : { view: 'home' });
+    },
+    [pushRoute]
+  );
+
+  const navigateToPractice = useCallback(() => {
+    pushRoute({ view: 'practice' });
+  }, [pushRoute]);
+
   useEffect(() => {
     const onPopState = () => {
-      setSelectedSlug(readSlugFromUrl());
+      setRoute(readRouteFromUrl());
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
@@ -104,28 +135,38 @@ export function App() {
 
   useEffect(() => {
     let active = true;
-    fetchLearnerState(learnerId).then((state) => {
-      if (!active) return;
-      setProgressMap(state.progress);
-      setNotesMap(state.notes);
-      setBookmarks(state.bookmarks);
-    });
+    Promise.all([fetchLearnerState(learnerId), fetchPracticeAttempts(learnerId)]).then(
+      ([state, practice]) => {
+        if (!active) return;
+        setProgressMap(state.progress);
+        setNotesMap(state.notes);
+        setBookmarks(state.bookmarks);
+        setPracticeAttempts(practice);
+      }
+    );
     return () => {
       active = false;
     };
   }, [learnerId]);
 
   const activeLesson = useMemo(
-    () => ALL_LESSONS.find((l) => l.slug === selectedSlug) || null,
-    [selectedSlug]
+    () =>
+      route.view === 'lesson'
+        ? ALL_LESSONS.find((l) => l.slug === route.slug) || null
+        : null,
+    [route]
   );
 
   // Sync dynamic document title for SEO & browser tabs
   useEffect(() => {
-    document.title = activeLesson
-      ? `${activeLesson.number} ${activeLesson.title} — RoboStudio`
-      : DEFAULT_TITLE;
-  }, [activeLesson]);
+    if (route.view === 'practice') {
+      document.title = `实战题库与模拟考 (${ALL_PRACTICE_QUESTIONS.length} 题) — RoboStudio`;
+    } else if (activeLesson) {
+      document.title = `${activeLesson.number} ${activeLesson.title} — RoboStudio`;
+    } else {
+      document.title = DEFAULT_TITLE;
+    }
+  }, [route.view, activeLesson]);
 
   const { prevLesson, nextLesson } = useMemo(() => {
     if (!activeLesson) return { prevLesson: undefined, nextLesson: undefined };
@@ -178,12 +219,25 @@ export function App() {
     return synced;
   };
 
+  const handleRecordPractice = useCallback(
+    async (questionId: string, selectedIndex: number, isCorrect: boolean) => {
+      const record = await savePracticeAttempt(learnerId, questionId, selectedIndex, isCorrect);
+      setPracticeAttempts((prev) => ({ ...prev, [questionId]: record }));
+    },
+    [learnerId]
+  );
+
+  const handleResetPractice = useCallback(async () => {
+    await resetPracticeAttempts(learnerId);
+    setPracticeAttempts({});
+  }, [learnerId]);
+
   const scrollToSection = (sectionId: string) => {
     setMobileMenuOpen(false);
-    if (selectedSlug) {
-      setSelectedSlug(null);
+    if (route.view !== 'home') {
+      setRoute({ view: 'home' });
       if (window.location.pathname !== '/') {
-        window.history.pushState({}, '', '/');
+        window.history.pushState({ view: 'home' }, '', '/');
       }
     }
     setTimeout(() => {
@@ -208,10 +262,14 @@ export function App() {
     setReconnecting(true);
     const nextHealth = await fetchApiHealth(1);
     setHealth(nextHealth);
-    const state = await fetchLearnerState(learnerId);
+    const [state, practice] = await Promise.all([
+      fetchLearnerState(learnerId),
+      fetchPracticeAttempts(learnerId),
+    ]);
     setProgressMap(state.progress);
     setNotesMap(state.notes);
     setBookmarks(state.bookmarks);
+    setPracticeAttempts(practice);
     setReconnecting(false);
   };
 
@@ -220,6 +278,7 @@ export function App() {
       `# RoboStudio 学习进度与笔记 (${learnerId})`,
       `导出时间：${new Date().toLocaleString('zh-CN')}`,
       `已掌握课程：${completedCount} / ${ALL_LESSONS.length} (${progressPct}%)`,
+      `题库已作答：${Object.keys(practiceAttempts).length} / ${ALL_PRACTICE_QUESTIONS.length}`,
       '',
     ];
     for (const lesson of ALL_LESSONS) {
@@ -271,31 +330,39 @@ export function App() {
           <div className="nav-links">
             <button
               type="button"
-              className={`nav-link ${!selectedSlug && activeTrack === 'all' ? 'active' : ''}`}
+              className={`nav-link ${route.view === 'home' && activeTrack === 'all' ? 'active' : ''}`}
               onClick={() => handleSwitchTrackAndScroll('all')}
             >
               全部课程
             </button>
             <button
               type="button"
-              className={`nav-link ${!selectedSlug && activeTrack === 'ros2' ? 'active' : ''}`}
+              className={`nav-link ${route.view === 'home' && activeTrack === 'ros2' ? 'active' : ''}`}
               onClick={() => handleSwitchTrackAndScroll('ros2')}
             >
               ROS 2
             </button>
             <button
               type="button"
-              className={`nav-link ${!selectedSlug && activeTrack === 'arduino' ? 'active' : ''}`}
+              className={`nav-link ${route.view === 'home' && activeTrack === 'arduino' ? 'active' : ''}`}
               onClick={() => handleSwitchTrackAndScroll('arduino')}
             >
               Arduino
             </button>
             <button
               type="button"
-              className={`nav-link ${!selectedSlug && activeTrack === 'embedded' ? 'active' : ''}`}
+              className={`nav-link ${route.view === 'home' && activeTrack === 'embedded' ? 'active' : ''}`}
               onClick={() => handleSwitchTrackAndScroll('embedded')}
             >
               嵌入式
+            </button>
+            <button
+              type="button"
+              id="nav-practice-btn"
+              className={`nav-link ${route.view === 'practice' ? 'active' : ''}`}
+              onClick={navigateToPractice}
+            >
+              题库练习
             </button>
             <button
               type="button"
@@ -309,14 +376,7 @@ export function App() {
               className="nav-link"
               onClick={() => scrollToSection('lab-section')}
             >
-              工程计算器
-            </button>
-            <button
-              type="button"
-              className="nav-link"
-              onClick={() => scrollToSection('specs-section')}
-            >
-              架构速查
+              计算器
             </button>
           </div>
 
@@ -370,6 +430,9 @@ export function App() {
           <button type="button" className="mobile-drawer-link" onClick={() => handleSwitchTrackAndScroll('embedded')}>
             嵌入式系统底层
           </button>
+          <button type="button" className="mobile-drawer-link" onClick={navigateToPractice}>
+            实战题库与 15 题模拟考 ({ALL_PRACTICE_QUESTIONS.length} 题)
+          </button>
           <button type="button" className="mobile-drawer-link" onClick={() => scrollToSection('roadmap-section')}>
             五阶段学习路线图
           </button>
@@ -382,7 +445,15 @@ export function App() {
         </div>
       )}
 
-      {activeLesson ? (
+      {route.view === 'practice' ? (
+        <PracticeCenter
+          attempts={practiceAttempts}
+          onRecordAttempt={handleRecordPractice}
+          onResetAll={handleResetPractice}
+          onBackHome={() => navigateToLesson(null)}
+          onOpenLesson={(slug) => navigateToLesson(slug)}
+        />
+      ) : activeLesson ? (
         <LessonDetail
           lesson={activeLesson}
           isCompleted={Boolean(progressMap[activeLesson.slug]?.completed)}
@@ -409,7 +480,7 @@ export function App() {
                   到真正的自主机器人。
                 </h1>
                 <p className="hero-desc">
-                  将 ROS 2 上位机软件架构、Arduino 硬件原型与嵌入式底层总线精讲融为一体。每一课均配备完整可运行源码、逐行交互高亮解析与实战接线规范。
+                  将 ROS 2 上位机软件架构、Arduino 硬件原型与嵌入式底层总线精讲融为一体。每一课均配备完整可运行源码、逐行交互高亮解析与 {ALL_PRACTICE_QUESTIONS.length} 道实战习题测验。
                 </p>
 
                 <div className="hero-actions">
@@ -424,11 +495,11 @@ export function App() {
                   </button>
                   <button
                     type="button"
-                    id="hero-browse-curriculum-btn"
+                    id="hero-open-practice-btn"
                     className="btn-secondary"
-                    onClick={() => handleSwitchTrackAndScroll('all')}
+                    onClick={navigateToPractice}
                   >
-                    浏览 {ALL_LESSONS.length} 节完整体系课
+                    进入 {ALL_PRACTICE_QUESTIONS.length} 题实战题库
                   </button>
                 </div>
 
@@ -445,8 +516,8 @@ export function App() {
                     <div className="metric-label">覆盖 ROS 2、Arduino 与嵌入式底层</div>
                   </div>
                   <div className="metric-card">
-                    <div className="metric-value">双语源码</div>
-                    <div className="metric-label">Python rclpy、C++ rclcpp 与 C 固件对照</div>
+                    <div className="metric-value">{ALL_PRACTICE_QUESTIONS.length} 道实战题</div>
+                    <div className="metric-label">专属题库、错题本与 15 题模拟考</div>
                   </div>
                   <div className="metric-card">
                     <div className="metric-value">交互实验台</div>
@@ -489,7 +560,7 @@ export function App() {
                     </span>
                     <h3 className="showcase-title">ROS 2 机器人软件架构</h3>
                     <p className="showcase-text">
-                      深入 DDS QoS 策略、Topic/Service/Action、自定义接口、Gazebo 仿真、OpenCV 视觉、SLAM/Costmap 深度调参及 MoveIt 2 机械臂抓取。
+                      深入 DDS QoS 策略、Topic/Service/Action、自定义接口、Gazebo 仿真、OpenCV 视觉、SLAM/Costmap 深度调参、MoveIt 2 机械臂与行为树。
                     </p>
                     <span className="inline-action">
                       进入 ROS 2 课程 <ChevronRight size={16} />
@@ -513,7 +584,7 @@ export function App() {
                     </span>
                     <h3 className="showcase-title">Arduino 实战与嵌入式底层</h3>
                     <p className="showcase-text">
-                      从非阻塞状态机、MPU6050 姿态融合、步进加减速与 LoRa 遥控，延伸至工业 CAN 电机协议、DMA 电源监控、FOC 磁场定向控制与无线 micro-ROS。
+                      从非阻塞状态机、MPU6050 姿态融合、步进加减速与 ESP-NOW 编队，延伸至工业 CAN 协议、DMA 电源监控、FOC、EKF 与 ros2_control。
                     </p>
                     <span className="inline-action" style={{ color: 'var(--accent-teal)' }}>
                       探索硬件与嵌入式课程 <ChevronRight size={16} />
@@ -662,7 +733,7 @@ export function App() {
             </div>
           </section>
 
-          {/* Interactive 4-Stage Learning Roadmap */}
+          {/* Interactive 5-Stage Learning Roadmap */}
           <RoadmapSection
             progressMap={progressMap}
             onSelectLesson={(slug) => navigateToLesson(slug)}
@@ -694,6 +765,7 @@ export function App() {
         progressMap={progressMap}
         onClose={() => setSpotlightOpen(false)}
         onSelectLesson={(slug) => navigateToLesson(slug)}
+        onOpenPractice={navigateToPractice}
         onNavigateSection={(sectionId) => scrollToSection(sectionId)}
       />
 
@@ -739,7 +811,7 @@ export function App() {
                 htmlFor="learner-id-input"
                 style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}
               >
-                自定义学习者 ID（在不同设备输入相同 ID 即可拉取 Neon 云端进度与笔记）
+                自定义学习者 ID（在不同设备输入相同 ID 即可拉取 Neon 云端进度、笔记与错题本）
               </label>
               <div style={{ display: 'flex', gap: 10 }}>
                 <input
@@ -770,8 +842,9 @@ export function App() {
                 color: 'var(--ink-secondary)',
               }}
             >
-              已完成进度：<strong>{completedCount} / {ALL_LESSONS.length}</strong> 课（{progressPct}%）· 已收藏{' '}
-              <strong>{bookmarks.length}</strong> 节课程
+              已完成课程：<strong>{completedCount} / {ALL_LESSONS.length}</strong>（{progressPct}%）· 已收藏{' '}
+              <strong>{bookmarks.length}</strong> 课 · 题库已答{' '}
+              <strong>{Object.keys(practiceAttempts).length} / {ALL_PRACTICE_QUESTIONS.length}</strong> 题
             </div>
 
             <div style={{ display: 'flex', gap: 10, marginTop: 16, flexWrap: 'wrap' }}>

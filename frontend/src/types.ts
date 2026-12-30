@@ -81,6 +81,13 @@ export interface DiscussionItem {
   created_at: string;
 }
 
+export interface PracticeAttemptRecord {
+  question_id: string;
+  selected_index: number;
+  is_correct: boolean;
+  updated_at: string;
+}
+
 export interface ApiHealth {
   status: string;
   service: string;

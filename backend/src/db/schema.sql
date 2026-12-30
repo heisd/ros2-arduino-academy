@@ -36,6 +36,17 @@ CREATE TABLE IF NOT EXISTS lesson_discussions (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS learner_practice_attempts (
+  id SERIAL PRIMARY KEY,
+  learner_id VARCHAR(128) NOT NULL,
+  question_id VARCHAR(128) NOT NULL,
+  selected_index INTEGER NOT NULL,
+  is_correct BOOLEAN NOT NULL DEFAULT FALSE,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE(learner_id, question_id)
+);
+
 CREATE INDEX IF NOT EXISTS idx_progress_learner ON learner_progress(learner_id);
 CREATE INDEX IF NOT EXISTS idx_notes_learner ON learner_notes(learner_id);
 CREATE INDEX IF NOT EXISTS idx_discussions_slug ON lesson_discussions(lesson_slug, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_practice_learner ON learner_practice_attempts(learner_id);

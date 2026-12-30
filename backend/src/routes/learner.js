@@ -184,4 +184,90 @@ router.post('/:learnerId/bookmarks/toggle', async (req, res, next) => {
   }
 });
 
+// GET /api/learner/:learnerId/practice — Fetch all quiz practice attempts
+router.get('/:learnerId/practice', async (req, res, next) => {
+  try {
+    const learnerId = sanitizeLearnerId(req.params.learnerId);
+    const pool = getPool();
+
+    if (pool) {
+      const { rows } = await pool.query(
+        'SELECT question_id, selected_index, is_correct, updated_at FROM learner_practice_attempts WHERE learner_id = $1',
+        [learnerId]
+      );
+      return res.json({ learnerId, attempts: rows });
+    }
+
+    const store = getFallbackStore();
+    const attempts = [];
+    for (const [key, val] of store.practice.entries()) {
+      if (key.startsWith(`${learnerId}:`)) attempts.push(val);
+    }
+    return res.json({ learnerId, attempts });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// PUT /api/learner/:learnerId/practice — Upsert a single practice answer
+router.put('/:learnerId/practice', async (req, res, next) => {
+  try {
+    const learnerId = sanitizeLearnerId(req.params.learnerId);
+    const { questionId, selectedIndex, isCorrect } = req.body || {};
+
+    if (!questionId || typeof questionId !== 'string' || !Number.isInteger(selectedIndex)) {
+      return res.status(400).json({ error: 'questionId and integer selectedIndex are required' });
+    }
+
+    const qid = questionId.slice(0, 120);
+    const correct = Boolean(isCorrect);
+    const pool = getPool();
+
+    if (pool) {
+      const { rows } = await pool.query(
+        `INSERT INTO learner_practice_attempts (learner_id, question_id, selected_index, is_correct, updated_at)
+         VALUES ($1, $2, $3, $4, NOW())
+         ON CONFLICT (learner_id, question_id)
+         DO UPDATE SET selected_index = EXCLUDED.selected_index, is_correct = EXCLUDED.is_correct, updated_at = NOW()
+         RETURNING question_id, selected_index, is_correct, updated_at`,
+        [learnerId, qid, selectedIndex, correct]
+      );
+      return res.json({ saved: true, attempt: rows[0] });
+    }
+
+    const store = getFallbackStore();
+    const attempt = {
+      question_id: qid,
+      selected_index: selectedIndex,
+      is_correct: correct,
+      updated_at: new Date().toISOString(),
+    };
+    store.practice.set(`${learnerId}:${qid}`, attempt);
+    return res.json({ saved: true, attempt });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// DELETE /api/learner/:learnerId/practice — Reset practice history for learner
+router.delete('/:learnerId/practice', async (req, res, next) => {
+  try {
+    const learnerId = sanitizeLearnerId(req.params.learnerId);
+    const pool = getPool();
+
+    if (pool) {
+      await pool.query('DELETE FROM learner_practice_attempts WHERE learner_id = $1', [learnerId]);
+      return res.json({ cleared: true });
+    }
+
+    const store = getFallbackStore();
+    for (const key of Array.from(store.practice.keys())) {
+      if (key.startsWith(`${learnerId}:`)) store.practice.delete(key);
+    }
+    return res.json({ cleared: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
 export default router;

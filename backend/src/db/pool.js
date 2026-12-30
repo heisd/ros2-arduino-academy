@@ -13,6 +13,7 @@ const fallbackStore = {
   progress: new Map(), // `${learnerId}:${slug}` -> { learner_id, lesson_slug, completed, quiz_score, updated_at }
   notes: new Map(),    // `${learnerId}:${slug}` -> { learner_id, lesson_slug, content, updated_at }
   bookmarks: new Set(),// `${learnerId}:${slug}`
+  practice: new Map(), // `${learnerId}:${questionId}` -> { question_id, selected_index, is_correct, updated_at }
   discussions: [
     {
       id: 1,
